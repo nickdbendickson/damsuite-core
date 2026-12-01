@@ -1,0 +1,16 @@
+[project]
+name = "damsuite-core"
+version = "0.0.1"
+description = "Plain-Python core for DamIT Desk. No QGIS."
+requires-python = ">=3.9"
+dependencies = []
+
+[project.optional-dependencies]
+geo = ["numpy", "shapely"]
+
+[tool.setuptools.packages.find]
+include = ["damsuite_core*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
