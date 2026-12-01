@@ -31,10 +31,10 @@ def test_version_is_independent_of_the_plugins():
     assert damsuite_core.__version__ == "0.0.1"
 
 
-def test_chain_does_not_run():
-    from damsuite_core.screening.chain import run_chain
-    with pytest.raises(NotImplementedError):
-        run_chain({"dam_id": "ND00199"}, "/tmp/work", max_extent_mi=8)
+def test_chain_does_not_run_without_its_steps():
+    from damsuite_core.screening.chain import ChainError, run_chain
+    with pytest.raises(ChainError):
+        run_chain({"dam_id": "ND00199"}, "/tmp/work", max_extent_mi=8, steps={})
 
 
 def test_config_requires_the_three_fields():
