@@ -1,10 +1,5 @@
-"""Screening chain. One function per step. No QGIS.
+"""Screening chain. No QGIS import."""
 
-The function bodies are not here yet. Step 2 moves them from
-DamSafety_Screening/core with side-by-side numbers. Importing this package
-must not import qgis.
-"""
+from damsuite_core.screening.chain import QGIS_COUPLED, STEPS, ChainError, retry_3dep, run_chain
 
-from damsuite_core.screening.chain import STEPS, run_chain
-
-__all__ = ["STEPS", "run_chain"]
+__all__ = ["QGIS_COUPLED", "STEPS", "ChainError", "retry_3dep", "run_chain"]
