@@ -2,11 +2,11 @@
 
 Plain-Python core for DamIT Desk. The desk runs a dam-breach screening end to end without QGIS. QGIS stays an optional tool for reviewing and editing results.
 
-Private. Do not merge a pull request until Nick says "merge."
+Private. Do not merge a pull request until PierreD says "merge."
 
 ## Ground rules
 
-- One PR per step. Nick merges, on his explicit "merge."
+- One PR per step. PierreD merges, on his explicit "merge."
 - Any change that can move a result carries side-by-side numbers against today's results. See [docs/reference-case.md](docs/reference-case.md).
 - The existing QGIS plugins keep working throughout. The desk path and the QGIS path share this core. They do not fork.
 - Windows path rules: short install root, no spaces, no `~`. Avoid `file://` package caching.
