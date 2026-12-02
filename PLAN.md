@@ -1,6 +1,6 @@
 # DamIT Desk without QGIS
 
-Five steps. One pull request each. Nothing merges until Nick says "merge."
+Five steps. One pull request each. Nothing merges until PierreD says "merge."
 
 The desk runs a dam-breach screening end to end without starting QGIS. QGIS stays for review and edit. The desk path and the QGIS path share one core. They do not fork.
 
