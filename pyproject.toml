@@ -6,7 +6,7 @@ requires-python = ">=3.9"
 dependencies = []
 
 [project.optional-dependencies]
-geo = ["numpy", "shapely"]
+geo = ["numpy", "scipy", "shapely"]
 
 [tool.setuptools.packages.find]
 include = ["damsuite_core*"]
