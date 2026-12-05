@@ -22,14 +22,16 @@ STEPS = (
 
 MANIFEST = "chain-manifest.json"
 
-# Confirmed on DWR_Plugins main, 2026-12-01: four Screening core files import
-# the qgis package. They stay in the plugin until a later PR gives each a
-# GDAL reader. This package does not import them.
+# Re-checked on DWR_Plugins main 2e44f8d, 2026-12-05: five Screening core
+# files import the qgis package (workflow.py joined the four of 2026-12-01).
+# They stay in the plugin until a later PR gives each a GDAL reader. This
+# package does not import them.
 QGIS_COUPLED = (
     "DamSafety_Screening/core/more_layers.py",
     "DamSafety_Screening/core/offline.py",
     "DamSafety_Screening/core/runner.py",
     "DamSafety_Screening/core/dem_download.py",
+    "DamSafety_Screening/core/workflow.py",
 )
 
 
