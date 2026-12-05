@@ -21,15 +21,19 @@ Private. Do not merge a pull request until PierreD says "merge."
 | `DWR_Plugins` (private) | ND plugins. Steps 2 and 3 thin the Processing wrappers |
 | `damit` | US plugins and the installer. Step 1 adds a CLI if `damit_runner` lacks one |
 
-## Status
+## Status (2026-12-05)
+
+What is on `main` is the contract for each step: interfaces and their tests (23 pass, no QGIS). No screening or hazard science has moved here yet; it still lives in `DWR_Plugins`.
 
 | Step | What | Where the PR lands | Status |
 |---|---|---|---|
-| 1 | Desk calls the Runner CLI by default | `damit-desk` | Plan written. CLI exists today |
-| 2 | `damsuite_core.screening` | this repo, then a thin wrapper in `DWR_Plugins` | Scaffold only |
-| 3 | Port Hazard onto the core | this repo, then a thin wrapper in `DWR_Plugins` | Not started. Weeks |
-| 4 | Package the desk as its own app | `damit-desk` + installer | Blocked on 1–3 |
-| 5 | QGIS as the review/edit tool | all three | Blocked on 2–3 |
+| 1 | Desk calls the Runner CLI by default | `damit-desk` | Desk finds `ndbreach_cli.py` / `damit_cli.py` (`algorithms.py`). `damsuite_core.cli.config` builds the CLI JSON |
+| 2 | `damsuite_core.screening` | this repo, then a thin wrapper in `DWR_Plugins` | Chain contract on main (`screening/chain.py`: one function per step, resume, reach limit). The science port is not started |
+| 3 | Port Hazard onto the core | this repo, then a thin wrapper in `DWR_Plugins` | Subject-dam rule copied (`hazard/subject.py`, same count). The seven Hazard stages are not started. Weeks |
+| 4 | Package the desk as its own app | `damit-desk` + installer | Install-root rules on main (`install/paths.py`). Packaging blocked on 2-3. Desk release workflow: damit-desk PR 41 |
+| 5 | QGIS as the review/edit tool | all three | Review-file compare and record-layout check on main (`review/`). Blocked on 2-3 |
+
+The next real PR is step 2's science: move the Screening `core` files that import QGIS onto GDAL/OGR here, with golden tests on ND00199 before the plugin wrapper changes.
 
 ## Docs
 
