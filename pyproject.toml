@@ -3,10 +3,14 @@ name = "damsuite-core"
 version = "0.0.1"
 description = "Plain-Python core for DamIT Desk. No QGIS."
 requires-python = ">=3.9"
-dependencies = []
+dependencies = [
+    "numpy",
+]
 
 [project.optional-dependencies]
-geo = ["numpy", "scipy", "shapely"]
+# storage.py needs scipy.ndimage for above/below-pool volume. Other science
+# modules are numpy-only. GDAL/OGR and shapely are not imported yet.
+storage = ["scipy"]
 
 [tool.setuptools.packages.find]
 include = ["damsuite_core*"]
