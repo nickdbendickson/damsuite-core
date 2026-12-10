@@ -23,13 +23,13 @@ Private. Do not merge a pull request until PierreD says "merge."
 
 ## Status (2026-12-05)
 
-What is on `main` is the contract for each step plus the first screening science files (copies of the plugin's, not yet the plugin's source). No hazard science has moved here yet.
+What is on `main` is the contract for each step plus the first screening science files (copies of the plugin's, not yet the plugin's source). Hazard has only the subject-dam rule; the seven classification stages are not implemented.
 
 | Step | What | Where the PR lands | Status |
 |---|---|---|---|
 | 1 | Desk calls the Runner CLI by default | `damit-desk` | Desk finds `ndbreach_cli.py` / `damit_cli.py` (`algorithms.py`). `damsuite_core.cli.config` builds the CLI JSON |
 | 2 | `damsuite_core.screening` | this repo, then a thin wrapper in `DWR_Plugins` | Chain contract on main (`screening/chain.py`). The nine QGIS-free science files (grid helpers, breach direction and hydrograph, storage, reservoir, domain, hydro-conditioning, triage, estimate) are byte-identical copies in `screening/science/`, pinned by `SOURCE.json` and synced with `tools/sync_screening_science.py`, with the plugin's own tests. Not yet ported: the five files that import QGIS and the ND00199 golden run |
-| 3 | Port Hazard onto the core | this repo, then a thin wrapper in `DWR_Plugins` | Subject-dam rule copied (`hazard/subject.py`, same count). The seven Hazard stages are not started. Weeks |
+| 3 | Port Hazard onto the core | this repo, then a thin wrapper in `DWR_Plugins` | Subject-dam rule only (`hazard/subject.py`). `hazard.STAGES` names the planned port order; no stage module (structures, charts, roads, nd_class, network, eap, report) exists yet. Weeks |
 | 4 | Package the desk as its own app | `damit-desk` + installer | Install-root rules on main (`install/paths.py`). Packaging blocked on 2-3. Desk release workflow: damit-desk PR 41 |
 | 5 | QGIS as the review/edit tool | all three | Review-file compare and record-layout check on main (`review/`). Blocked on 2-3 |
 
@@ -43,6 +43,6 @@ Next for step 2: an ND00199 golden run that pins today's screening numbers, then
 
 ## Package
 
-`damsuite_core` imports no QGIS. It depends on GDAL/OGR, numpy, scipy, and shapely. The QGIS plugins become thin wrappers over the same functions, so the desk and QGIS cannot drift.
+`damsuite_core` imports no QGIS. Declared dependencies match what the landed code imports: `numpy` is required (screening science); `scipy` is an optional extra (`pip install damsuite-core[storage]`) used only for above/below-pool volume in `storage.py`. GDAL/OGR and shapely are planned for later Screening/Hazard ports and are not declared yet. The QGIS plugins become thin wrappers over the same functions, so the desk and QGIS cannot drift.
 
-Nothing in this package runs a flood yet. The plugin's files stay the source of the science until the step 2 wrapper PR in `DWR_Plugins` imports this package instead, with side-by-side numbers on ND00199.
+Nothing in this package runs a flood or a Hazard classification yet. The plugin's files stay the source of the science until the step 2 wrapper PR in `DWR_Plugins` imports this package instead, with side-by-side numbers on ND00199.

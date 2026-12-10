@@ -31,6 +31,32 @@ def test_version_is_independent_of_the_plugins():
     assert damsuite_core.__version__ == "0.0.1"
 
 
+def test_pyproject_deps_match_landed_imports():
+    """F18: packaging must declare what the science tree actually imports."""
+    text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    # Ignore comments: only quoted package names count as declared deps.
+    declared = set()
+    for line in text.splitlines():
+        code = line.split("#", 1)[0]
+        for token in ('"numpy"', '"scipy"', '"shapely"', '"gdal"', '"GDAL"'):
+            if token in code:
+                declared.add(token.strip('"').lower())
+    assert declared == {"numpy", "scipy"}
+    assert 'storage = ["scipy"]' in text
+    assert '"numpy"' in text.split("[project.optional-dependencies]", 1)[0]
+
+
+def test_hazard_stages_are_not_implemented():
+    """STAGES is the planned port order; no stage module has landed yet."""
+    from damsuite_core.hazard import STAGES
+
+    hazard_dir = PKG / "hazard"
+    for name in STAGES:
+        assert not (hazard_dir / "{}.py".format(name)).exists()
+        assert not (hazard_dir / name).is_dir()
+    assert (hazard_dir / "subject.py").is_file()
+
+
 def test_chain_does_not_run_without_its_steps():
     from damsuite_core.screening.chain import ChainError, run_chain
     with pytest.raises(ChainError):
