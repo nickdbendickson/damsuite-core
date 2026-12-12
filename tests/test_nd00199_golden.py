@@ -33,6 +33,26 @@ def test_golden_fixture_matches_the_science_modules():
     assert case.canonical() == case.canonical()
 
 
+def test_routed_curve_stays_on_the_toe(monkeypatch):
+    """analyze_dam drops the bed to pool - 0.1 m. The golden call keeps the bed on the toe."""
+    import damsuite_core.screening.science.breach_hydro as bh
+
+    seen = []
+    real = bh.extend_below_pool
+
+    def wrapped(e, v, bed_elev, exponent=2.0, n=15):
+        seen.append((float(e[0]), float(bed_elev), int(len(e))))
+        return real(e, v, bed_elev, exponent, n)
+
+    monkeypatch.setattr(bh, "extend_below_pool", wrapped)
+    case.route(case._storage_m3(), case.INPUTS["curve_steps"], case.INPUTS["curve_exponent"])
+    assert seen, "analyze_dam did not build a storage curve"
+    toe, bed, n_points = seen[0]
+    assert n_points == case.INPUTS["curve_steps"] + 1
+    assert bed >= toe - 0.05
+    assert bed == pytest.approx(toe, abs=1e-9)
+
+
 def test_recorded_hydrograph_is_the_screening_router():
     text = case.hydrograph_text()
     recorded = Path(case.HYDROGRAPH_PATH).read_text(encoding="utf-8")

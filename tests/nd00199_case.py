@@ -85,6 +85,9 @@ INPUTS = {
     "mode": "piping",
     "method": "F2008",
     "pool_below_crest_m": 2.5,
+    # analyze_dam sets the bed to min(bed, pool - 0.1). This keeps that bed
+    # on the toe so the power curve is not extended below its first point.
+    "pool_above_toe_m": 0.1,
     "cell_m": 10.0,
     "grid_nx": 72,
     "grid_ny": 80,
@@ -141,10 +144,21 @@ def _power_curve(vmax, steps, exponent):
 
 
 def route(vmax, steps, exponent):
-    """Level-pool breach hydrograph for one storage curve. No flood model."""
+    """Level-pool breach hydrograph for the power curve from the toe to the crest.
+
+    No flood model. ``analyze_dam`` sets the bed to ``min(bed_elev, pool - 0.1)``
+    and extends the curve down to that bed. The screening record has no
+    normal-pool elevation. Passing the toe as ``pool`` would drop the bed 0.1 m
+    below the toe. ``pool`` is passed ``pool_above_toe_m`` (0.1 m) above the toe,
+    so the bed stays on the toe and the routed curve is the power curve itself.
+    The top-of-dam breach still starts at the crest, and the invert is the toe.
+    """
     elev, vol, toe, crest = _power_curve(vmax, steps, exponent)
+    pool = toe + float(INPUTS["pool_above_toe_m"])
+    if pool - 0.1 < toe - 1e-9:
+        raise ValueError("pool is too close to the toe; analyze_dam would drop the bed")
     out = bh.analyze_dam(
-        elev, vol, pool=float(elev[0]), crest=crest, base=toe,
+        elev, vol, pool=pool, crest=crest, base=toe,
         mode=INPUTS["mode"], crest_len=_crest_length_m(), bed_elev=toe,
         below_exp=float(exponent), sunny=False, method=INPUTS["method"],
     )
@@ -531,7 +545,10 @@ PROVENANCE = {
         "(above_pool_curve's default steps=20) from the toe to the DEM top of dam, "
         "V = 1,615.496 ac-ft * ((z-toe)/H)**1.9. The acre-feet are dam.json's "
         "storage_acft. The exponent is the RESULTS_LOG trusted-baseline exponent. "
-        "curve_DWR-2801.csv is not in this repo. The series in hydrograph.csv is "
+        "curve_DWR-2801.csv is not in this repo. analyze_dam clamps the bed to "
+        "pool - 0.1 m, so pool is passed 0.1 m above the toe and the bed stays "
+        "on the toe: the routed curve is these 21 points, the breach starts at "
+        "the crest, and the invert is the toe. The series in hydrograph.csv is "
         "this routing. LISFLOOD-FP, ANUGA and HEC-RAS are not run. qp_f95 and "
         "qp_tr60 are the module's Froehlich (1995) and TR-60 cross-checks. "
         "The Runner baseline peak, 25,801 cfs, is the RESULTS_LOG trusted baseline "
