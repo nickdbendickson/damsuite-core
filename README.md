@@ -28,12 +28,12 @@ What is on `main` is the contract for each step plus the first screening science
 | Step | What | Where the PR lands | Status |
 |---|---|---|---|
 | 1 | Desk calls the Runner CLI by default | `damit-desk` | Desk finds `ndbreach_cli.py` / `damit_cli.py` (`algorithms.py`). `damsuite_core.cli.config` builds the CLI JSON |
-| 2 | `damsuite_core.screening` | this repo, then a thin wrapper in `DWR_Plugins` | Chain contract on main (`screening/chain.py`). The nine QGIS-free science files (grid helpers, breach direction and hydrograph, storage, reservoir, domain, hydro-conditioning, triage, estimate) are byte-identical copies in `screening/science/`, pinned by `SOURCE.json` and synced with `tools/sync_screening_science.py`, with the plugin's own tests. Not yet ported: the five files that import QGIS and the ND00199 golden run |
+| 2 | `damsuite_core.screening` | this repo, then a thin wrapper in `DWR_Plugins` | Chain contract on main (`screening/chain.py`). The nine QGIS-free science files (grid helpers, breach direction and hydrograph, storage, reservoir, domain, hydro-conditioning, triage, estimate) are byte-identical copies in `screening/science/`, pinned by `SOURCE.json` and synced with `tools/sync_screening_science.py`, with the plugin's own tests. The ND00199 golden screening run is `tests/test_nd00199_golden.py`. Not yet ported: the five files that import QGIS |
 | 3 | Port Hazard onto the core | this repo, then a thin wrapper in `DWR_Plugins` | Subject-dam rule only (`hazard/subject.py`). `hazard.STAGES` names the planned port order; no stage module (structures, charts, roads, nd_class, network, eap, report) exists yet. Weeks |
 | 4 | Package the desk as its own app | `damit-desk` + installer | Install-root rules on main (`install/paths.py`). Packaging blocked on 2-3. Desk release workflow: damit-desk PR 41 |
 | 5 | QGIS as the review/edit tool | all three | Review-file compare and record-layout check on main (`review/`). Blocked on 2-3 |
 
-Next for step 2: an ND00199 golden run that pins today's screening numbers, then the five Screening `core` files that import QGIS (`more_layers`, `offline`, `runner`, `dem_download`, `workflow`) onto GDAL/OGR here, before the plugin wrapper changes.
+Next for step 2: the five Screening `core` files that import QGIS (`more_layers`, `offline`, `runner`, `dem_download`, `workflow`) onto GDAL/OGR here, before the plugin wrapper changes. The ND00199 golden run that pins today's screening numbers is `tests/test_nd00199_golden.py` (`tests/fixtures/nd00199/`).
 
 ## Docs
 
