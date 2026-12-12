@@ -1,0 +1,224 @@
+{
+  "computed": {
+    "breach_direction": {
+      "axis_az_deg": 90.0,
+      "breach_method": "lowest downstream toe",
+      "breach_x_m": 399.0,
+      "breach_y_m": 520.0,
+      "dir_conf": "high",
+      "dir_method": "waterbody",
+      "flow_az_deg": 180.0,
+      "length_m": 518.16,
+      "notes": [],
+      "ok": true
+    },
+    "domain": {
+      "cap_binds": false,
+      "cell_m": 10.0,
+      "first_clip_m": 1500.0,
+      "max_extent_cap_m": 32186.88,
+      "plan_cells": 27706,
+      "plan_sim_s": 13220.9557,
+      "plan_steps": 33700,
+      "starting_radius_1615_5_acft_m": 1500.0,
+      "starting_radius_m": 1500.0
+    },
+    "hydrograph": {
+      "bavg_m": 30.487235,
+      "crest_clamped": false,
+      "duration_s": 8784.4543,
+      "hb_m": 8.382,
+      "label": "top of dam",
+      "method": "F2008",
+      "mode": "piping",
+      "n_points": 518,
+      "qp_cfs": 25793.354,
+      "qp_f95_m3s": 611.609448,
+      "qp_m3s": 730.386455,
+      "qp_tr60_m3s": 846.688631,
+      "released_m3": 1987766.405,
+      "series_sha256": "f59c0b6675d01b28a0d12805e3f0c245ac9f0dce20f984dc63baae35f25becb9",
+      "src_text": "equation F2008",
+      "tf_s": 3398.2415,
+      "tp_s": 3398.2415,
+      "vw_m3": 1992684.975,
+      "z": 0.7
+    },
+    "published_geometry": {
+      "inflow_bearing_deg": 104.034222,
+      "inflow_dx_m": 80.032,
+      "inflow_dy_m": -20.005
+    },
+    "reservoir": {
+      "breach_rc": [
+        28,
+        39
+      ],
+      "cells": 960,
+      "note": "",
+      "reaches_edge": false,
+      "seed_rc": [
+        26,
+        39
+      ]
+    },
+    "sensitivity": {
+      "peak_cfs_201_points": 25805.443,
+      "peak_cfs_exponent_2": 26262.47
+    },
+    "storage": {
+      "anchor": "maximum storage at the top of dam (fallback)",
+      "anchor_notes": [
+        "assumption: storage at top of dam raised from 699947 m3 to inventory maximum 1992685 m3"
+      ],
+      "anchor_scale": 1.0,
+      "anchored_top_m3": 1992684.975,
+      "fallback": "",
+      "flags": [
+        "MAXPOOL-ELEV-MISSING: no inventory normal-pool and max-pool elevation; FALLBACK: maximum storage placed at the top of dam"
+      ],
+      "kind": "maximum",
+      "label": "Max storage",
+      "standin_above_m3": 233333.333,
+      "standin_area_m2": 92000.0,
+      "standin_below_m3": 466613.3,
+      "standin_confidence": "medium",
+      "standin_crest_m": 325.866913,
+      "standin_notes": [
+        "crest from DEM at mid-crest of the dam line",
+        "max depth from dam height"
+      ],
+      "standin_pool_m": 323.366913,
+      "standin_shallow": false,
+      "standin_total_acft": 567.456,
+      "standin_total_m3": 699946.633,
+      "text": "storage choice Max storage: maximum storage 1992685 m3",
+      "volume_acft": 1615.496,
+      "volume_m3": 1992684.975
+    },
+    "triage": {
+      "edge": true,
+      "end": "edge",
+      "path_cells": 50,
+      "q_peak_m3s": 730.386455,
+      "reach_m": 490.0,
+      "trace_end": "edge",
+      "volume_m3": 1987766.405,
+      "wet_cells": 972
+    }
+  },
+  "dam_id": "ND00199",
+  "findings": {
+    "breach_direction": {
+      "delta_deg": 75.965778,
+      "inflow_bearing_deg": 104.034222,
+      "standin_flow_az_deg": 180.0,
+      "text": "On the stand-in the downstream azimuth is 180.0 deg. The bearing from the screening dam point to the RESULTS_LOG inflow point (-106263.8, 2666571.5) is 104.034 deg, from breach_dir.bearing. Both stay. The stand-in grid is local metres, not EPSG:5070 and not EPSG:26914."
+    },
+    "hydrograph_peak": {
+      "delta_cfs": -7.646,
+      "runner_baseline_cfs": 25801.0,
+      "screening_cfs": 25793.354,
+      "text": "Screening level-pool routing of the 21-point curve gives 25793.354 cfs. The trusted Runner baseline (DWR_Plugins docs/RESULTS_LOG.md, Absaraka before #14, storage exponent 1.9) is 25801 cfs. The difference is -7.646 cfs. The Runner baseline stays 25801 cfs. A 201-point curve gives 25805.443 cfs (+4.443 cfs against the baseline). The screening default exponent 2.0 on the 21-point curve gives 26262.470 cfs. The golden curve keeps 20 steps, the screening stage-storage resolution, and exponent 1.9, the published baseline exponent."
+    },
+    "pool_area": {
+      "reference_run_ac": 154.5,
+      "screening_record_ac": 111.643,
+      "standin_ac": 22.734,
+      "text": "The screening record area is 111.643 ac. Reference runs use the DWR maximum-pool area 154.5 ac. The stand-in pool is 22.734 ac. All three stay."
+    },
+    "reach": {
+      "first_clip_m": 1500.0,
+      "runner_reach_mi": 16.0,
+      "standin_triage_m": 490.0,
+      "text": "The stand-in triage reach is 490 m and ends on the grid edge. The first terrain clip for this storage is 1500 m. The Runner setting on this dam is a 16 mi reach. This fixture does not record a flood extent. The Casselton gap in docs/reference-case.md is unchanged."
+    },
+    "storage_volume": {
+      "delta_record_minus_baseline_m3": -5.025,
+      "domain_comment_m3": 1992689.908,
+      "runner_baseline_m3": 1992690.0,
+      "screening_record_m3": 1992684.975,
+      "text": "The screening record stores 1615.496 ac-ft, which is 1992684.975 m3 at breach_hydro.AF_M3. domain.py's 1,615.5 ac-ft is 1992689.908 m3, the figure RESULTS_LOG prints as 1992690 m3. The storage.py comment rounds that inventory to 1616 ac-ft. All three stay. The stand-in DEM total is 567.4560 ac-ft. The same comment's unguarded Absaraka DEM storage, 28701 ac-ft, stays that published real-lidar figure."
+    },
+    "top_of_dam": {
+      "delta_ft": 1.972832,
+      "dem_ft": 1069.1171681161313,
+      "navd88_ft": 1071.09,
+      "text": "docs/reference-case.md gives 1071.09 ft NAVD88. The screening record gives 1069.117168116131 ft, datum DEM. The difference is 1.972832 ft. The screening hydrograph uses the DEM top of dam. Both numbers stay."
+    }
+  },
+  "inputs": {
+    "abutment_m": 20.0,
+    "cell_m": 10.0,
+    "channel_depth_m": 2.5,
+    "channel_sigma_m": 30.0,
+    "channel_x_m": 400.0,
+    "crest_band_m": 6.0,
+    "curve_exponent": 1.9,
+    "curve_steps": 20,
+    "envelope_half_width_m": 1500.0,
+    "envelope_min_reach_m": 500.0,
+    "envelope_n": 0.05,
+    "envelope_volume_factor": 2.0,
+    "grid_nx": 72,
+    "grid_ny": 80,
+    "method": "F2008",
+    "mode": "piping",
+    "pool_below_crest_m": 2.5,
+    "pool_north_m": 760.0,
+    "pool_x0_m": 160.0,
+    "pool_x1_m": 560.0,
+    "shore_m": 15.0,
+    "toe_below_pool_m": 1.0,
+    "triage_downstream_cells": 2,
+    "upland_above_crest_m": 5.0,
+    "valley_slope": 0.003,
+    "x0_m": 90.0,
+    "ydam_m": 520.0
+  },
+  "provenance": {
+    "breach_direction": "breach_dir.resolve_breach on the stand-in crest, pool and valley. Dam length is the screening record's 1,700 ft times storage.FT_M. The channel is 400 m east of the origin, off the line's midpoint, so the breach is the lowest downstream toe. Confidence high means the terrain vote agreed with the water body; the method label remains waterbody, which is how resolve_breach names that agreement. The screening record has no breach azimuth. The 104 deg bearing is breach_dir.bearing of the EPSG:5070 offset from dam.json's dam point (-106343.832, 2666591.505) to the RESULTS_LOG inflow (-106263.8, 2666571.5) after Runner change #14.",
+    "domain": "domain.starting_radius_m and domain.auto_cell on the screening-record storage and the Froehlich average breach width. domain.py states that 1,615.5 ac-ft stays at 1,500 m; the same call on 1,615.496 ac-ft is pinned beside it. The 20 mi cap is RUN-ABSARAKA's max extent, converted with the international mile, and first_clip_radius_m keeps 1,500 m. plan_dam is the estimate module's domain for that radius and this hydrograph. It does not run a flood.",
+    "hydrograph": "breach_hydro.analyze_dam, method F2008, piping, start at the top of dam. That is ND 5.1.1 as RUN-ABSARAKA states it: piping, Froehlich (2008), routed, no inflow, breach at the top of dam. The curve is 21 elevations (above_pool_curve's default steps=20) from the toe to the DEM top of dam, V = 1,615.496 ac-ft * ((z-toe)/H)**1.9. The acre-feet are dam.json's storage_acft. The exponent is the RESULTS_LOG trusted-baseline exponent. curve_DWR-2801.csv is not in this repo. The series in hydrograph.csv is this routing. LISFLOOD-FP, ANUGA and HEC-RAS are not run. qp_f95 and qp_tr60 are the module's Froehlich (1995) and TR-60 cross-checks. The Runner baseline peak, 25,801 cfs, is the RESULTS_LOG trusted baseline and is not replaced by the screening peak.",
+    "reservoir": "reservoir.seed_upstream and reservoir.find_reservoir on the stand-in, failure pool at the DEM top of dam, dam cells held at that crest. The published areas, 111.643 ac on the screening record and 154.5 ac in RUN-ABSARAKA and sample_dam.py, stay as published areas.",
+    "storage": "storage.resolve_storage_choice and storage_choice_volume use the screening record's 1,615.496 ac-ft as the maximum. dam.json has no separate normal storage and no normal-pool or max-pool elevation, so anchor_inventory_storage takes the maximum-at-top-of-dam fallback. The stand-in DEM estimate is storage.estimate_storage on the closed pool (scipy.ndimage). 28,701 ac-ft is the unguarded real-lidar figure in the storage.py docstring ('Absaraka 28,701 ac-ft vs DWR 1,616') and is not recomputed here. 1,992,690 m3 is the RESULTS_LOG baseline storage.",
+    "top_of_dam": "1,071.09 ft NAVD88 is docs/reference-case.md. 1,069.1171681161313 ft, datum DEM, is tools/mac/absaraka/Dams/DWR-2801/dam.json (ndscreen 0.17.5, top of dam written by ndbreach 3.10.2). sample_dam.py rounds the DEM value to 1,069.117 ft and says the Runner uses it with no datum shift. The screening math uses the DEM value.",
+    "triage": "triage.envelope from two cells downstream of the stand-in breach, with the recorded hydrograph's peak and released volume. Manning n 0.05, half-width 1,500 m, minimum reach 500 m and volume factor 2 are the envelope defaults. The Runner flood Manning 0.06 is not applied. dam.json's screening status says triage was not run, so this pin is the function on the stand-in, not a saved triage polygon. The 16 mi reach, 6 mi half-width and 3 mi step are RUN-ABSARAKA settings and stay there.",
+    "where": "DWR_Plugins sources, read 2026-12-12: tools/mac/absaraka/Dams/DWR-2801/dam.json, tools/mac/absaraka/RUN-ABSARAKA.md, DamSafety_Core/damsuite/sample_dam.py, docs/RESULTS_LOG.md (trusted baseline row), DamSafety_Screening/core/domain.py and storage.py comments, and DamSafety_Screening/tests/test_starting_radius.py. In this repo: docs/reference-case.md. Science modules are the copies pinned by damsuite_core/screening/science/SOURCE.json. This fixture does not edit them."
+  },
+  "recorded": "2026-12-12",
+  "reference": {
+    "also_called": "Absaraka",
+    "crs_reference_case": "EPSG:26914",
+    "crs_screening_record": "EPSG:5070",
+    "dam_id": "ND00199",
+    "dam_length_ft": 1700.0,
+    "dam_x_m": -106343.832,
+    "dam_y_m": 2666591.505,
+    "dem_top_of_dam_datum": "DEM",
+    "dem_top_of_dam_ft": 1069.1171681161313,
+    "domain_storage_acft": 1615.5,
+    "dwr_id": "DWR-2801",
+    "height_ft": 27.5,
+    "inflow_x_m": -106263.8,
+    "inflow_y_m": 2666571.5,
+    "inventory_storage_rounded_acft": 1616.0,
+    "lat": 46.9830314,
+    "lon": -97.3914888,
+    "max_extent_mi": 20.0,
+    "max_pool_area_ac": 154.5,
+    "name": "Swan Buffalo Detention Dam 12",
+    "navd88_top_of_dam_ft": 1071.09,
+    "normal_pool_area_ac": 111.643,
+    "reach_half_width_mi": 6.0,
+    "reach_length_mi": 16.0,
+    "reach_step_mi": 3.0,
+    "recorded": "2026-12-12",
+    "runner_peak_cfs": 25801.0,
+    "runner_storage_exponent": 1.9,
+    "runner_storage_m3": 1992690.0,
+    "screening_record_triage": "not run",
+    "screening_storage_acft": 1615.496,
+    "unguarded_dem_storage_acft": 28701.0
+  }
+}
