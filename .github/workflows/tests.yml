@@ -10,6 +10,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      # QGIS is not installed. GDAL is an optional extra and is not installed
+      # here: tests that open a GeoPackage skip when osgeo is missing.
       - run: pip install pytest numpy scipy
       - run: python -m pytest
         env:

@@ -22,16 +22,20 @@ STEPS = (
 
 MANIFEST = "chain-manifest.json"
 
-# Re-checked on DWR_Plugins main 2e44f8d, 2026-12-05: five Screening core
-# files import the qgis package (workflow.py joined the four of 2026-12-01).
-# They stay in the plugin until a later PR gives each a GDAL reader. This
-# package does not import them.
+# Fresh rg on DWR_Plugins main 105f50917f41e302b886ae041c239fd49ad04943
+# (2026-12-14). DamSafety_Screening/core has 52 Python files. `rg -i qgis`
+# names 36 of them. Four import the qgis package:
+#   more_layers.py   vector-layer open          ported here (OGR or a reader)
+#   offline.py       project and layer open     ported here
+#   runner.py        message log                still only in the plugin
+#   dem_download.py  settings and message log   still only in the plugin
+# workflow.py matches the word only (qgis_process, "this QGIS"). It does not
+# import the package. The 2026-12-05 note that workflow had joined the four
+# does not match this commit. The plugin copies of the two ported files still
+# import the package until the wrapper pull request.
 QGIS_COUPLED = (
-    "DamSafety_Screening/core/more_layers.py",
-    "DamSafety_Screening/core/offline.py",
     "DamSafety_Screening/core/runner.py",
     "DamSafety_Screening/core/dem_download.py",
-    "DamSafety_Screening/core/workflow.py",
 )
 
 
