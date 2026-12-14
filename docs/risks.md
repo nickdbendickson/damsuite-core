@@ -3,11 +3,14 @@
 ## Open
 
 - **Casselton gap.** Mac Boann on ND00199 stops about a mile short of Casselton (Significant). PC LISFLOOD-FP floods Casselton (High, LIJ 21.3). Same dam, datum and dam line ruled out, cloud Boann with the PC inputs still short. Do not close this by changing either engine inside a port PR.
-- **Which four Screening core files import qgis.** The 2026-12-01 count is 4 of 52. `offline.py` is one (it opens a QGIS project). Name the other three in the Step 2 PR from a fresh search, not from memory.
 - **US Runner CLI.** `ndbreach_cli.py` exists. `damit_runner` may not. Step 1's US half is a separate PR in `damit` if the search finds no CLI.
 - **`feat/run-setup`.** In flight on `damit-desk`. Step 1 branches from `main`, not from that branch.
 - **Review stores.** `Structure_Review_Decisions.csv`, `ReviewStore`, and `habitable_review.json` can disagree on whether a structure is habitable. Step 5 must pick one and show the disagreement before deleting a file.
 - **Dam folder layout.** `damit/` and `nd_dam_suite/` are not the same tree. One dam record is a Step 5 decision, not a silent rename.
+
+## Settled
+
+- **Which Screening core files import qgis.** Checked 2026-12-14 on DWR_Plugins `105f509` (52 Python files in `DamSafety_Screening/core`). `rg -i qgis` names 36 files. Four import the qgis package: `more_layers.py` (`QgsVectorLayer`), `offline.py` (`QgsProject`, `QgsRasterLayer`, `QgsVectorLayer`), `runner.py` (`QgsMessageLog`), `dem_download.py` (`QgsSettings`, `QgsMessageLog`). `workflow.py` matches the word only. `more_layers` and `offline` have QGIS-free copies in this package. `runner` and `dem_download` are still only in the plugin.
 
 ## Cost
 

@@ -28,12 +28,12 @@ What is on `main` is the contract for each step plus the first screening science
 | Step | What | Where the PR lands | Status |
 |---|---|---|---|
 | 1 | Desk calls the Runner CLI by default | `damit-desk` | Desk finds `ndbreach_cli.py` / `damit_cli.py` (`algorithms.py`). `damsuite_core.cli.config` builds the CLI JSON |
-| 2 | `damsuite_core.screening` | this repo, then a thin wrapper in `DWR_Plugins` | Chain contract on main (`screening/chain.py`). The nine QGIS-free science files (grid helpers, breach direction and hydrograph, storage, reservoir, domain, hydro-conditioning, triage, estimate) are byte-identical copies in `screening/science/`, pinned by `SOURCE.json` and synced with `tools/sync_screening_science.py`, with the plugin's own tests. The ND00199 golden screening run is `tests/test_nd00199_golden.py`. Not yet ported: the five files that import QGIS |
-| 3 | Port Hazard onto the core | this repo, then a thin wrapper in `DWR_Plugins` | Stage 1 is `hazard/structures.py` (habitability and the 20 m NoData-receptor rule), pinned by `tests/test_nd00199_hazard_golden.py`. No ACER zone. Stages 2-7 are not started. Weeks |
+| 2 | `damsuite_core.screening` | this repo, then a thin wrapper in `DWR_Plugins` | Chain contract on main (`screening/chain.py`). The nine QGIS-free science files stay byte-pinned in `screening/science/`. `more_layers.py` and `offline.py` are QGIS-free ports (GDAL/OGR, or a reader passed in). Fresh `rg` on DWR_Plugins `105f509` (2026-12-14): 4 of 52 Screening `core` files import the qgis package (`more_layers`, `offline`, `runner`, `dem_download`). `workflow.py` matches the word only. Not yet ported: `runner`, `dem_download`. The ND00199 golden screening run is `tests/test_nd00199_golden.py` |
+| 3 | Port Hazard onto the core | this repo, then a thin wrapper in `DWR_Plugins` | Subject-dam rule (`hazard/subject.py`). Stage 1 is `hazard/structures.py` (habitability and the 20 m NoData-receptor rule), pinned by `tests/test_nd00199_hazard_golden.py`. No ACER zone. Stages 2-7 (charts, roads, nd_class, network, eap, report) are not started. Weeks |
 | 4 | Package the desk as its own app | `damit-desk` + installer | Install-root rules on main (`install/paths.py`). Packaging blocked on 2-3. Desk release workflow: damit-desk PR 41 |
 | 5 | QGIS as the review/edit tool | all three | Review-file compare and record-layout check on main (`review/`). Blocked on 2-3 |
 
-Next for step 2: the five Screening `core` files that import QGIS (`more_layers`, `offline`, `runner`, `dem_download`, `workflow`) onto GDAL/OGR here, before the plugin wrapper changes. The ND00199 golden run that pins today's screening numbers is `tests/test_nd00199_golden.py` (`tests/fixtures/nd00199/`).
+Next for step 2: `runner.py` and `dem_download.py` onto GDAL/OGR here, before the plugin wrapper changes. `more_layers.py` and `offline.py` are in this package. The plugin copies still import QGIS until that wrapper. The ND00199 golden run that pins today's screening numbers is `tests/test_nd00199_golden.py` (`tests/fixtures/nd00199/`).
 
 ## Docs
 
@@ -43,6 +43,6 @@ Next for step 2: the five Screening `core` files that import QGIS (`more_layers`
 
 ## Package
 
-`damsuite_core` imports no QGIS. Declared dependencies match what the landed code imports: `numpy` is required (screening science); `scipy` is an optional extra (`pip install damsuite-core[storage]`) used only for above/below-pool volume in `storage.py`. GDAL/OGR and shapely are planned for later Screening/Hazard ports and are not declared yet. The QGIS plugins become thin wrappers over the same functions, so the desk and QGIS cannot drift.
+`damsuite_core` imports no QGIS. Declared dependencies match what the landed code imports: `numpy` is required (screening science); `scipy` is an optional extra (`pip install damsuite-core[storage]`) used only for above/below-pool volume in `storage.py`; GDAL/OGR is an optional extra (`pip install damsuite-core[gdal]`) used by `screening/more_layers.py` and `screening/offline.py` to open and write GeoPackages. Tests that need GDAL skip when it is not installed. CI does not install QGIS or GDAL. Shapely is still not declared. The QGIS plugins become thin wrappers over the same functions, so the desk and QGIS cannot drift.
 
 Nothing in this package runs a flood model or assigns an ND or TM 11 class. Hazard stage 1 samples structures and decides habitability; the ACER zone is stage 2 and has not started. The plugin's files stay the source of the science until the step 2 wrapper PR in `DWR_Plugins` imports this package instead, with side-by-side numbers on ND00199.

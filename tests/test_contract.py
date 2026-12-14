@@ -32,7 +32,7 @@ def test_version_is_independent_of_the_plugins():
 
 
 def test_pyproject_deps_match_landed_imports():
-    """F18: packaging must declare what the science tree actually imports."""
+    """F18: packaging must declare what the landed code imports."""
     text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     # Ignore comments: only quoted package names count as declared deps.
     declared = set()
@@ -41,9 +41,27 @@ def test_pyproject_deps_match_landed_imports():
         for token in ('"numpy"', '"scipy"', '"shapely"', '"gdal"', '"GDAL"'):
             if token in code:
                 declared.add(token.strip('"').lower())
-    assert declared == {"numpy", "scipy"}
-    assert 'storage = ["scipy"]' in text
-    assert '"numpy"' in text.split("[project.optional-dependencies]", 1)[0]
+    assert declared == {"numpy", "scipy", "gdal"}
+    required, optional = text.split("[project.optional-dependencies]", 1)
+    assert '"numpy"' in required
+    assert '"scipy"' not in required
+    assert '"GDAL"' not in required and '"gdal"' not in required
+    assert 'storage = ["scipy"]' in optional
+    assert 'gdal = ["GDAL"]' in optional
+
+
+def test_qgis_coupled_names_the_unported_screening_files():
+    """Fresh rg on DWR_Plugins 105f509: runner and dem_download still import QGIS.
+
+    more_layers and offline are ported in this package. workflow.py does not
+    import the qgis package.
+    """
+    from damsuite_core.screening.chain import QGIS_COUPLED
+
+    assert QGIS_COUPLED == (
+        "DamSafety_Screening/core/runner.py",
+        "DamSafety_Screening/core/dem_download.py",
+    )
 
 
 def test_hazard_only_structures_has_landed():
