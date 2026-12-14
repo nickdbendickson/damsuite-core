@@ -25,3 +25,22 @@ Every PR that can move a depth, a velocity, a wet count, or a class attaches the
 - Areas: 111.643 ac on the screening record, 154.5 ac on the reference runs.
 
 The run does not record a flood extent or a hazard class. The Casselton gap above is unchanged.
+
+## Hazard stage 1 golden
+
+`tests/test_nd00199_hazard_golden.py` pins per-structure flags from the DWR plugin's own tests, on a 5 by 5 stand-in grid. The Absaraka depth and velocity rasters are not in this repo, and this test does not run a flood model.
+
+The stand-in is `DamSafety_Hazard/tests/test_nodata_receptors.py`: NoData at the centre cell, 3 ft and 1 ft/s on the east cell, 2 ft and 4 ft/s on the north cell. Structure attributes are that test's 911 point (9250 56TH, Place_Type Residence) plus the habitable-only cases in `DamSafety_Hazard/tests/test_dvchart.py`. Provenance for each flag is in `tests/fixtures/nd00199/hazard_structures.json`.
+
+Published wet counts stay as published. They are not the stand-in.
+
+| Count | Value | What the stand-in does |
+|---|---|---|
+| Mac Boann habitable structures wet | about 8–10 | Does not reproduce it |
+| PC LISFLOOD-FP habitable structures wet | 124, LIJ 21.3 | Does not reproduce it |
+
+The stand-in chart has 6 points. That 6 is not a new baseline for either run. `findings.habitable_wet_count.absorbed` stays false.
+
+`FIND-3BCA9743` stays "High by structures" in the fixture, with no per-structure flags. Its structure layer is not in this repo, and this stage does not assign a class.
+
+Rules copied, not re-derived: a cell of 20 m or finer with NoData at the structure and a wet neighbour scores dry and is flagged `nodata_dry_review`; a cell coarser than 20 m takes the 3 by 3 peak (`nodata_neighbourhood`, depth 3 and velocity 4 from different cells). A finite 0 is left dry. Only an ND 911 point, or a structure an engineer has reviewed as habitable, is a chart point. FEMA parcel occupancy is not habitability evidence. A barn is not habitable. No ACER zone is assigned.
