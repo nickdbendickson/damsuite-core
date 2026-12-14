@@ -252,6 +252,63 @@ def test_geographic_radius_grows_with_latitude():
     assert north > equator
 
 
+def _res(x, y, sid="r"):
+    return ND.make_structure(sid, x, y, [("NDGISHUB", {
+        "Add_Number": 1, "St_Name": "MAIN", "Place_Type": "Residence"})])
+
+
+def test_point_reach_is_the_radius_plus_the_edge_buffer():
+    """The plugin reads a point over r_disc + edge (structures.py line 3024).
+
+    A 20 ft point with the default 5 ft edge reaches 25 ft. The wet cell
+    centre is 7.2 m (23.6 ft) away: read at edge_ft 5, not read at edge_ft 0.
+    """
+    import numpy as np
+
+    dep = np.zeros((5, 5))
+    dep[2, 4] = 2.0
+    gt = (0.0, 2.0, 0.0, 10.0, 0.0, -2.0)
+    x, y = 9.0 - 7.2, 5.0
+    assert 20.0 < 7.2 * ND.FT_PER_M <= 25.0
+    wide = _res(x, y, "wide")
+    narrow = _res(x, y, "narrow")
+    ND.evaluate_structures([wide], dep, gt=gt, point_radius_ft=20.0, edge_ft=5.0)
+    ND.evaluate_structures([narrow], dep, gt=gt, point_radius_ft=20.0, edge_ft=0.0)
+    assert wide["max_depth"] == 2.0
+    assert narrow["max_depth"] is None
+
+
+def _nodata_grid(wet_rc):
+    import numpy as np
+
+    dep = np.full((5, 5), -9999.0)
+    dep[wet_rc] = 3.0
+    return dep, (0.0, 10.0, 0.0, 50.0, 0.0, -10.0)
+
+
+def test_point_one_cell_outside_the_raster_reads_the_edge_neighbourhood():
+    """Outside the raster is NoData (values_at returns NaN), as in the plugin.
+
+    The 3x3 is clipped to the raster, so only a point within one cell of the
+    edge can see a wet cell. A 10 m grid is not coarser than 20 m, so it is
+    listed for review, not filled.
+    """
+    dep, gt = _nodata_grid((2, 0))
+    rec = _res(-3.0, 25.0, "edge")
+    ND.evaluate_structures([rec], dep, gt=gt, point_radius_ft=1.0, edge_ft=0.0)
+    assert rec["nodata_flag"] == ND.FLAG_DRY_REVIEW
+    assert rec["max_depth"] is None
+
+
+def test_point_far_outside_the_raster_stays_dry_and_unflagged():
+    dep, gt = _nodata_grid((2, 0))
+    rec = _res(-500.0, 25.0, "far")
+    ND.evaluate_structures([rec], dep, gt=gt, point_radius_ft=1.0, edge_ft=0.0)
+    assert rec["nodata_flag"] is None
+    assert rec["max_depth"] is None
+    assert not ND.listed_for_review(rec)
+
+
 def test_no_qgis_or_flood_engine_loaded():
     bad = [
         name for name in sys.modules
