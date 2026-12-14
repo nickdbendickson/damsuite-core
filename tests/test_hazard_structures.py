@@ -171,6 +171,87 @@ def test_a_review_of_no_keeps_a_911_point_off_the_chart():
     assert ND.habitable_only([rec])["points"] == []
 
 
+def test_velocity_uses_its_own_geotransform():
+    """A shifted velocity grid is sampled in world coordinates, not by index."""
+    import numpy as np
+
+    depth = np.zeros((3, 3))
+    depth[1, 1] = 2.0
+    gt_d = (0.0, 10.0, 0.0, 30.0, 0.0, -10.0)
+    vel = np.full((3, 3), 1.0)
+    vel[1, 0] = 9.0
+    gt_v = (10.0, 10.0, 0.0, 30.0, 0.0, -10.0)
+    rec = {"id": "v", "x": 15.0, "y": 15.0, "sources": [], "footprint": False,
+           "area_ft2": None, "families": set(), "habitable": "Yes", "category": "Dwelling"}
+    ND.evaluate_structures(
+        [rec], depth, {"array": vel, "gt": gt_v, "nodata": -9999.0},
+        gt=gt_d, nodata=-9999.0, point_radius_ft=1.0, edge_ft=0.0)
+    assert rec["max_depth"] == 2.0
+    assert rec["max_vel"] == 9.0
+
+
+def test_geographic_cell_at_north_dakota_stays_at_20_m():
+    """Latitude comes from the raster midpoint. Equator would call this coarser than 20 m."""
+    import math
+    import numpy as np
+
+    lat = 47.0
+    # Both sides are 19 m at 47 N, under the 20 m line. The longitude step
+    # alone is over 20 m if it is measured at the equator.
+    dx = 19.0 / (ND.M_PER_DEG_LON_EQ * math.cos(math.radians(lat)))
+    dy = 19.0 / ND.M_PER_DEG_LAT
+    assert ND.cell_size_m(dx, dy, geographic=True, lat=lat) < 20.0
+    assert ND.neighbourhood_from_cell(ND.cell_size_m(dx, dy, geographic=True, lat=0.0))
+    dep = np.full((3, 3), -9999.0)
+    vel = np.zeros((3, 3))
+    dep[1, 2], vel[1, 2] = 3.0, 1.0
+    y_top = lat + 1.5 * dy
+    gt = (0.0, dx, 0.0, y_top, 0.0, -dy)
+    # centre of the middle cell
+    x = 1.5 * dx
+    y = y_top - 1.5 * dy
+    rec = ND.make_structure("g", x, y, [("NDGISHUB", {
+        "Add_Number": 1, "St_Name": "MAIN", "Place_Type": "Residence"})])
+    ND.evaluate_structures(
+        [rec], dep, vel, gt=gt, nodata=-9999.0, geographic=True, lat=None,
+        point_radius_ft=1.0, edge_ft=0.0)
+    assert rec["nodata_flag"] == ND.FLAG_DRY_REVIEW
+    assert rec["max_depth"] is None
+    assert rec["cell_m"] < 20.0
+
+
+def test_a_newer_911_date_stays_counted():
+    import datetime
+
+    attrs = {"Add_Number": 10, "St_Name": "MAIN", "Place_Type": "unknown",
+             "DateUpdate": "2024-06-01"}
+    kept = ND.make_structure(
+        "new", 0.0, 0.0, [("NDGISHUB", attrs)], lone_address=True, ms_none_within=True,
+        ms_imagery=(datetime.date(2020, 1, 1), "test imagery"))
+    assert kept["habitable"] == "Yes"
+    old = dict(attrs)
+    old["DateUpdate"] = "2010-01-01"
+    dropped = ND.make_structure(
+        "old", 0.0, 0.0, [("NDGISHUB", old)], lone_address=True, ms_none_within=True,
+        ms_imagery=(datetime.date(2020, 1, 1), "test imagery"))
+    assert dropped["habitable"] == "Unverified"
+
+
+def test_nsi_sources_without_fd_id_are_not_one_unit():
+    rec = ND.make_structure("two", 0.0, 0.0, [
+        ("NSI", {"occtype": "RES1"}),
+        ("NSI", {"occtype": "RES3", "pop2amu65": 8}),
+    ])
+    assert rec["persons"] >= 6
+    assert "RES1" in rec["occupancy"] and "RES3" in rec["occupancy"]
+
+
+def test_geographic_radius_grows_with_latitude():
+    equator = ND.feet_to_map_units(20.0, geographic=True, lat=0.0)
+    north = ND.feet_to_map_units(20.0, geographic=True, lat=47.0)
+    assert north > equator
+
+
 def test_no_qgis_or_flood_engine_loaded():
     bad = [
         name for name in sys.modules

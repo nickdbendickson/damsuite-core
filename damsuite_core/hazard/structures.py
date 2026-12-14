@@ -434,15 +434,24 @@ def note_for_flag(flag, cell_m=None, min_m=NODATA_NEIGHBOURHOOD_MIN_CELL_M):
     return None
 
 
-def feet_to_map_units(distance_ft, linear_units=1.0, geographic=False):
+def feet_to_map_units(distance_ft, linear_units=1.0, geographic=False, lat=None):
     """Feet to raster map units.
 
-    helpers.py ``buffer_distance_in_layer_units`` lines 637-640, with
-    ``linear_units`` the GDAL metres-per-map-unit (1 on a metre CRS).
+    helpers.py ``buffer_distance_in_layer_units`` lines 637-640, then
+    ``_ft_units`` / ``distance_xy_in_crs`` (structures.py lines 630-634,
+    extent.py lines 59-78) when ``lat`` is set on a geographic CRS: the
+    radius is the larger axis, so longitude shrinks with cos(latitude).
+    ``linear_units`` is the GDAL metres-per-map-unit (1 on a metre CRS).
     """
     metres = float(distance_ft) / FT_PER_M
     if geographic:
-        return metres / METERS_PER_DEGREE_EQUATOR
+        d = metres / METERS_PER_DEGREE_EQUATOR
+        if lat is None:
+            return d
+        c = math.cos(math.radians(max(-85.0, min(85.0, float(lat)))))
+        if c <= 1e-6:
+            return d
+        return d / c
     factor = 1.0
     try:
         if linear_units and float(linear_units) > 0:
@@ -450,6 +459,55 @@ def feet_to_map_units(distance_ft, linear_units=1.0, geographic=False):
     except (TypeError, ValueError):
         factor = 1.0
     return metres / factor
+
+
+def _raster_latitude(gt, shape):
+    """Mid-raster latitude for a geographic grid.
+
+    helpers.py ``sampler_cell_size_m`` lines 56-60: mid_y when it is a
+    latitude, otherwise mid_x.
+    """
+    mid_y = float(gt[3]) + int(shape[0]) * float(gt[5]) / 2.0
+    mid_x = float(gt[0]) + int(shape[1]) * float(gt[1]) / 2.0
+    if abs(mid_y) <= 90.0:
+        return mid_y
+    if abs(mid_x) <= 90.0:
+        return mid_x
+    return None
+
+
+def parse_record_date(v):
+    """A date from a 911 DateUpdate. structures.py lines 428-453, without QDate."""
+    import datetime
+    if v is None or _is_null(v):
+        return None
+    if isinstance(v, datetime.datetime):
+        return v.date()
+    if isinstance(v, datetime.date):
+        return v
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        try:
+            return datetime.datetime.fromtimestamp(v / 1000.0 if v > 1e11 else v,
+                                                   datetime.timezone.utc).date()
+        except Exception:
+            return None
+    dates = dates_in_text(str(v))
+    return dates[0] if dates else None
+
+
+def dates_in_text(text):
+    """Dates in a text (yyyy-mm-dd or m/d/yyyy). structures.py lines 456-468."""
+    import datetime
+    out = []
+    for m in re.finditer(r"(\d{4})-(\d{1,2})-(\d{1,2})|(\d{1,2})/(\d{1,2})/(\d{4})", text or ""):
+        try:
+            if m.group(1):
+                out.append(datetime.date(int(m.group(1)), int(m.group(2)), int(m.group(3))))
+            else:
+                out.append(datetime.date(int(m.group(6)), int(m.group(4)), int(m.group(5))))
+        except ValueError:
+            continue
+    return out
 
 
 # --------------------------------------------------------------- attributes --
@@ -678,6 +736,11 @@ def source_from_attributes(family, attributes):
         rec["nena_notes"] = text_at(notes_idx)
     if addnum_idx is not None:
         rec["add_number"] = text_at(addnum_idx)
+    # describe() lines 531-532. DateUpdate is what _no_building_911 compares
+    # with the footprint imagery.
+    date_idx = at("dateupdate") if nena and "dateupdate" in low else None
+    if date_idx is not None:
+        rec["date_update"] = parse_record_date(values[date_idx])
     if parcel_idx and text_at(parcel_idx[0]):
         rec["parcel"] = re.sub(r"\s+", " ", " | ".join(
             text_at(i) for i in parcel_idx).upper()).strip(" |")
@@ -773,7 +836,11 @@ def _interpret(rec, min_area_ft2=DEFAULT_MIN_UNVERIFIED_AREA_FT2,
         n = src.get("nsi")
         if not n:
             continue
+        # structures.py line 1953. The inventory always sets xy (line 1537)
+        # from the feature point, so a missing xy is not "the same structure".
         key = n.get("fd_id") if n.get("fd_id") is not None else src.get("xy")
+        if key is None:
+            key = id(src)
         if key in unit_keys:
             continue
         unit_keys.add(key)
@@ -1546,9 +1613,17 @@ def evaluate_structures(structs, depth, velocity=None, gt=None, nodata=-9999.0,
     """Sample depth and velocity and apply the 20 m NoData-receptor rule.
 
     ``depth`` and ``velocity`` are arrays, or mappings with ``array``,
-    ``gt`` and ``nodata``. ``gt`` is a GDAL geotransform. Values equal to
-    ``nodata`` are NoData. A finite 0 stays dry and is not filled from a
-    neighbour (structures.py lines 3148-3218).
+    ``gt`` and ``nodata``. ``gt`` is a GDAL geotransform. A velocity mapping
+    keeps its own geotransform; both rasters are read in the same coordinates.
+    Values equal to ``nodata`` are NoData. A point outside the depth raster
+    is NoData, as ``RasterSampler.values_at`` returns NaN there. A finite 0
+    stays dry and is not filled from a neighbour (structures.py lines
+    3148-3218).
+
+    A point is read over a disc of its radius plus the edge buffer
+    (structures.py lines 3019-3025: ``reach = r_disc + edge``). On a
+    geographic grid with no ``lat``, the latitude is the raster midpoint
+    (``sampler_cell_size_m`` lines 56-60).
 
     Does not set ``zone``. ACER TM 11 is stage 2. Returns ``structs``.
     """
@@ -1556,20 +1631,23 @@ def evaluate_structures(structs, depth, velocity=None, gt=None, nodata=-9999.0,
     if gt is None:
         raise ValueError("a GDAL geotransform is required")
     gt = tuple(float(v) for v in gt)
-    vel_arr, vel_nodata = None, nodata
+    vel_arr, vel_gt, vel_nodata = None, gt, nodata
     if velocity is not None:
-        vel_arr, _vel_gt, vel_nodata = _as_raster(velocity, gt, nodata)
-        if vel_arr.shape != depth.shape:
-            raise ValueError("velocity and depth arrays must have the same shape")
+        vel_arr, vel_gt, vel_nodata = _as_raster(velocity, gt, nodata)
+        vel_gt = tuple(float(v) for v in vel_gt)
+    if geographic and lat is None:
+        lat = _raster_latitude(gt, depth.shape)
     policy = nodata_policy(cell_size_m(
         gt[1], gt[5], linear_units=linear_units, geographic=geographic, lat=lat))
-    edge_map = feet_to_map_units(edge_ft, linear_units=linear_units, geographic=geographic)
+    edge_map = feet_to_map_units(
+        edge_ft, linear_units=linear_units, geographic=geographic, lat=lat)
 
     for rec in structs:
         _reset_sample(rec)
         try:
             r_ft = _point_radius_ft(rec, point_radius_ft)
-            radius = feet_to_map_units(r_ft, linear_units=linear_units, geographic=geographic)
+            radius = feet_to_map_units(
+                r_ft, linear_units=linear_units, geographic=geographic, lat=lat)
             radius += edge_map
             cells, label = _cells_for(rec, gt, depth.shape, radius, edge_map)
             depths = [_read_at(depth, gt, nodata, cx, cy) for _r, _c, cx, cy in cells]
@@ -1584,7 +1662,7 @@ def evaluate_structures(structs, depth, velocity=None, gt=None, nodata=-9999.0,
                     raw = []
                     for i in wet_idx:
                         _r, _c, cx, cy = cells[i]
-                        raw.append(_read_at(vel_arr, gt, vel_nodata, cx, cy))
+                        raw.append(_read_at(vel_arr, vel_gt, vel_nodata, cx, cy))
                     if any(v is None or not math.isfinite(v) for v in raw):
                         rec["vel_missing"] = True
                         raw = _fill_missing_velocity(raw)
@@ -1609,7 +1687,7 @@ def evaluate_structures(structs, depth, velocity=None, gt=None, nodata=-9999.0,
                 if vel_arr is None:
                     nv.append(None)
                 else:
-                    nv.append(_read_at(vel_arr, gt, vel_nodata, x1, y1))
+                    nv.append(_read_at(vel_arr, vel_gt, vel_nodata, x1, y1))
             peak = peak_wet_cells(nd, None if vel_arr is None else nv)
             # An empty sampling string is the coarse-centre label. The area
             # label is not used here: evaluate_structures only keeps it once
