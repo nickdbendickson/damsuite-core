@@ -58,6 +58,28 @@ def test_dwr_form_matches_the_mapservice_request():
     assert off._dwr_request("Dams", None, "spat")["whichextent"] == "all"
 
 
+def test_query_keeps_the_plugin_page_rule(monkeypatch):
+    """A short page stops even when the service says more remain. A full page
+    continues even when exceededTransferLimit is false. That is the plugin rule."""
+    def short(url, bbox, offset, page_size):
+        return {"features": [{}], "exceededTransferLimit": True}
+
+    monkeypatch.setattr(off, "_query_page", short)
+    assert len(off._query("https://example.test/query", (-1, -1, 1, 1))) == 1
+
+    calls = []
+
+    def full_then_short(url, bbox, offset, page_size):
+        calls.append(offset)
+        if offset == 0:
+            return {"features": [{}] * 2000, "exceededTransferLimit": False}
+        return {"features": [{}]}
+
+    monkeypatch.setattr(off, "_query_page", full_then_short)
+    assert len(off._query("https://example.test/query", (-1, -1, 1, 1))) == 2001
+    assert calls == [0, 2000]
+
+
 def test_query_pages_and_stops_on_a_short_page(monkeypatch):
     calls = []
 
@@ -260,6 +282,32 @@ def test_connect_package_without_a_project_reuses_one_group(tmp_path):
     assert first == second
     assert len(group.layers()) == len(first) + len(second)
     off._PROJECT = None
+
+
+def test_sqlite_lists_the_fixture_layers_without_ogr():
+    assert off._sqlite_feature_names(str(GPKG)) == ["dams", "roads"]
+
+
+def test_a_non_package_has_no_sqlite_layer_names(tmp_path):
+    path = tmp_path / "county.gpkg"
+    path.write_bytes(b"not a geopackage")
+    assert off._sqlite_feature_names(str(path)) == []
+
+
+def test_a_reader_opens_vectors_when_ogr_is_not_installed(monkeypatch):
+    monkeypatch.setattr(off, "_ogr_layer_names", lambda path: (False, []))
+    seen = []
+
+    def reader(uri, name, provider):
+        seen.append((name, provider))
+        return off.RasterLayer(uri, name, provider, valid=True)
+
+    project = off.Project()
+    added = off.connect_package(str(GPKG), project, reader)
+    assert [(name, provider) for name, provider in seen if provider == "ogr"] == [
+        ("dams", "ogr"), ("roads", "ogr")]
+    assert added[:2] == ["dams", "roads"]
+    assert "|layername=dams" in project.layerTreeRoot().findGroup("ND Dam offline").layers()[0].source()
 
 
 def test_connect_package_adds_the_geopackage_fixture():

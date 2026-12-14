@@ -81,6 +81,10 @@ def _query(url, bbox, feedback=None, name=""):
         feats.extend(batch)
         if feedback is not None and (offset == 0 or len(feats) % 2000 == 0):
             feedback.pushInfo("{}: {} features".format(name, len(feats)))
+        # Same stop rule as DamSafety_Screening/core/offline.py. A short page
+        # ends the query even when exceededTransferLimit is true. A full page
+        # is requested again even when that flag is false. County packages
+        # match the plugin only while this stays as it is.
         if len(batch) < page or not fc.get("exceededTransferLimit", len(batch) == page):
             if len(batch) < page:
                 break
@@ -413,19 +417,61 @@ def current_project():
     return _PROJECT
 
 
-def _gpkg_layer_names(gpkg):
-    """OGR layer names in the package, or [] when it will not open."""
+def _ogr_layer_names(gpkg):
+    """(opened, names). opened is false only when osgeo cannot be imported."""
     try:
         from osgeo import ogr
+    except ImportError:
+        return False, []
+    try:
         dataset = ogr.Open(gpkg)
         try:
             if not dataset:
-                return []
-            return [dataset.GetLayer(i).GetName() for i in range(dataset.GetLayerCount())]
+                return True, []
+            return True, [dataset.GetLayer(i).GetName() for i in range(dataset.GetLayerCount())]
         finally:
             dataset = None
     except Exception:
+        return True, []
+
+
+def _sqlite_feature_names(gpkg):
+    """Feature tables in gpkg_contents, in row order. [] when it is not a GeoPackage.
+
+    Used only when a reader was passed and OGR is not installed, so that reader
+    still receives one URI per feature layer. mode=ro does not create a file.
+    """
+    import sqlite3
+    path = os.path.abspath(gpkg).replace("\\", "/")
+    # POSIX file:///abs. A drive path needs the extra slash: file:///C:/abs.
+    prefix = "file://" if path.startswith("/") else "file:///"
+    uri = "{}{}?mode=ro".format(prefix, urllib.parse.quote(path, safe="/:"))
+    try:
+        con = sqlite3.connect(uri, uri=True)
+    except sqlite3.Error:
         return []
+    try:
+        rows = con.execute(
+            "SELECT table_name FROM gpkg_contents "
+            "WHERE lower(data_type) = 'features' ORDER BY rowid"
+        ).fetchall()
+    except sqlite3.Error:
+        return []
+    finally:
+        con.close()
+    return [row[0] for row in rows]
+
+
+def _package_layer_names(gpkg, reader):
+    """Layer names to hand to the opener. OGR when it is installed.
+
+    A passed-in reader with no OGR reads the names from the GeoPackage's own
+    contents table, then the reader opens each one.
+    """
+    opened, names = _ogr_layer_names(gpkg)
+    if opened or reader is None:
+        return names
+    return _sqlite_feature_names(gpkg)
 
 
 def _open_connected(reader, uri, name, provider):
@@ -443,7 +489,9 @@ def connect_package(gpkg, project=None, reader=None):
     project defaults to current_project(). reader(uri, name, provider) opens
     one layer; the default is OGR for a vector layer and a valid server layer
     for xyz, wms, and arcgismapserver. An arcgismapserver layer that is not
-    valid is opened again as wms, and kept only when that is valid.
+    valid is opened again as wms, and kept only when that is valid. When a
+    reader is passed and OGR is not installed, feature-layer names come from
+    the GeoPackage contents table and that reader opens them.
     Returns the names that were added.
     """
     from urllib.parse import quote
@@ -453,7 +501,7 @@ def connect_package(gpkg, project=None, reader=None):
     root = project.layerTreeRoot()
     group = root.findGroup("ND Dam offline") or root.addGroup("ND Dam offline")
     if os.path.isfile(gpkg):
-        for name in _gpkg_layer_names(gpkg):
+        for name in _package_layer_names(gpkg, reader):
             uri = "{}|layername={}".format(gpkg, name)
             layer = _open_connected(reader, uri, name, "ogr")
             if layer is not None and layer.isValid():

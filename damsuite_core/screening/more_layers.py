@@ -66,10 +66,16 @@ class VectorLayer(object):
 
 
 def _parse_uri(uri):
-    """Return (path, layer name or None, layer id or None). A layer name wins."""
+    """Return (path, layer name or None, layer id or None, id_was_set).
+
+    A layer name wins over a layer id. id_was_set is true when the URI asked
+    for a layerid, including a value that is not an integer. That request must
+    not fall through to the first layer.
+    """
     path, _, rest = str(uri).partition("|")
     layer_name = None
     layer_id = None
+    id_was_set = False
     if rest:
         for part in rest.split("|"):
             key, sep, value = part.partition("=")
@@ -78,32 +84,41 @@ def _parse_uri(uri):
             if key.lower() == "layername":
                 layer_name = value
             elif key.lower() == "layerid":
+                id_was_set = True
                 try:
                     layer_id = int(value)
                 except (TypeError, ValueError):
                     layer_id = None
-    return path, layer_name, layer_id
+    return path, layer_name, layer_id, id_was_set
+
+
+def _select_layer(dataset, layer_name, layer_id, id_was_set):
+    """The OGR layer the URI names, or None when that request cannot be met."""
+    count = dataset.GetLayerCount()
+    if layer_name is not None:
+        return dataset.GetLayerByName(layer_name)
+    if id_was_set:
+        if layer_id is not None and 0 <= layer_id < count:
+            return dataset.GetLayer(layer_id)
+        return None
+    if count > 0:
+        return dataset.GetLayer(0)
+    return None
 
 
 def ogr_reader(uri, name):
     """Open one OGR URI. Raises ImportError when GDAL is not installed.
 
-    A missing file, a missing layer name, or an empty dataset is an invalid
-    layer, not an exception. The dataset stays open on a valid layer.
+    A missing file, a missing layer name, a layer id that is not a layer in
+    the file, or an empty dataset is an invalid layer, not an exception. The
+    dataset stays open on a valid layer.
     """
     from osgeo import ogr
-    path, layer_name, layer_id = _parse_uri(uri)
+    path, layer_name, layer_id, id_was_set = _parse_uri(uri)
     dataset = ogr.Open(path, 0)
     layer = None
     if dataset is not None:
-        count = dataset.GetLayerCount()
-        if layer_name is not None:
-            layer = dataset.GetLayerByName(layer_name)
-        elif layer_id is not None:
-            if 0 <= layer_id < count:
-                layer = dataset.GetLayer(layer_id)
-        elif count > 0:
-            layer = dataset.GetLayer(0)
+        layer = _select_layer(dataset, layer_name, layer_id, id_was_set)
     fields = []
     if layer is not None:
         defn = layer.GetLayerDefn()

@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from damsuite_core.screening.more_layers import layer_name, open_uris, pick, uris
+from damsuite_core.screening.more_layers import (
+    _select_layer, layer_name, open_uris, pick, uris)
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "screening"
 GPKG = FIXTURES / "layers.gpkg"
@@ -63,6 +64,41 @@ def test_open_uris_with_a_reader_keeps_valid_layers_and_records_the_rest():
     assert open_uris("", reader) == ([], [])
     with pytest.raises(RuntimeError, match="reader failed"):
         open_uris("x.raise", reader)
+
+
+class _Dataset(object):
+    def __init__(self, count):
+        self._count = count
+
+    def GetLayerCount(self):
+        return self._count
+
+    def GetLayer(self, index):
+        return "layer-{}".format(index)
+
+    def GetLayerByName(self, name):
+        return "named-{}".format(name)
+
+
+def test_a_bad_layer_id_does_not_open_the_first_layer():
+    dataset = _Dataset(2)
+    assert _select_layer(dataset, None, None, True) is None
+    assert _select_layer(dataset, None, 9, True) is None
+    assert _select_layer(dataset, None, -1, True) is None
+    assert _select_layer(dataset, None, 1, True) == "layer-1"
+    assert _select_layer(dataset, None, None, False) == "layer-0"
+    assert _select_layer(dataset, "roads", None, True) == "named-roads"
+
+
+def test_open_uris_rejects_a_non_numeric_layer_id():
+    pytest.importorskip("osgeo.ogr")
+    uri = "{}|layerid=nope".format(GPKG)
+    layers, bad = open_uris(uri)
+    assert layers == [] and bad == [uri]
+    named = "{}|layername=roads|layerid=nope".format(GPKG)
+    layers, bad = open_uris(named)
+    assert bad == []
+    assert "aadt" in layers[0].fields().names()
 
 
 def test_open_uris_reads_the_geopackage_fixture():
