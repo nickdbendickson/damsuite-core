@@ -31,6 +31,11 @@ Differences from the tool, on purpose:
 * Simulated time 4 h and longest 12 h, cell 10 m: the workflow.py values for
   the chain (the Processing dialog shows 12 h / 96 h).
 * ``fetch=`` replaces terrain.fetch_3dep for the 3DEP source.
+* Structures are read only with a buildings mode, as workflow.py step "7"
+  passes BLD; the chain's dam dict names them for triage and classify. With
+  BLD given and every dam skipped (all triage clears), the tool's structures
+  gate (lines 274-312) fails the run as an "extent mismatch", because no
+  dam is left to test; that is unchanged here and reported.
 """
 import json
 import os
@@ -381,8 +386,10 @@ def run(dam, work, reach, fetch=None):
     bmode = str(_opt(dam, "buildings", DEFAULTS["buildings"]))
     if bmode not in rn.BUILDING_MODES:
         raise ChainError("buildings must be one of {}".format(", ".join(rn.BUILDING_MODES)))
+    # workflow.py step "7" passes BLD only with a buildings mode. The chain's dam dict
+    # carries structures for triage and classify, so they are not read here otherwise.
     bld = gis.open_optional(dam, work, "structures", ("structures.gpkg",), "structures") if (
-        bmode != "none" or dam.get("structures")) else None
+        bmode != "none") else None
     raise_m = float(_opt(dam, "building_raise_ft", DEFAULTS["building_raise_ft"])) * rn.FT
     bld_n = float(_opt(dam, "building_n", DEFAULTS["building_n"]))
     outdir = dam.get("sim_dir") or io.output_path(work, "7", "OUTDIR")
