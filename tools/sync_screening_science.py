@@ -5,6 +5,11 @@
 REF defaults to origin/main. Each file is taken with `git show REF:path`, so
 the working tree of the checkout does not matter. Writes
 damsuite_core/screening/science/<name>.py and SOURCE.json (commit + sha256).
+
+FILES live in DamSafety_Screening/core. OUTSIDE is the same kind of copy when
+the file lives somewhere else in the plugins (damsuite/, the Runner). SOURCE.json
+keeps `path` as the Screening core directory and records each outside file's
+own path under `paths`, so the pin stays honest about where the bytes came from.
 """
 import hashlib
 import json
@@ -16,7 +21,19 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEST = os.path.join(HERE, "damsuite_core", "screening", "science")
 PLUGIN_DIR = "DamSafety_Screening/core"
 FILES = ("gridutil", "breach_hydro", "breach_dir", "storage", "reservoir",
-         "domain", "hydrocond", "triage", "estimate")
+         "domain", "hydrocond", "triage", "estimate",
+         "inventory", "dugouts", "errors", "proposed")
+# dest name -> path in the DWR_Plugins tree. Not under PLUGIN_DIR.
+OUTSIDE = {
+    "structure_flags.py": "DamSafety_Core/damsuite/structure_flags.py",
+    "gdalsafe.py": "DamSafety_Core/damsuite/gdalsafe.py",
+    "layout.py": "DamSafety_Core/damsuite/layout.py",
+    "midcrest.py": "DamSafety_Core/damsuite/midcrest.py",
+}
+
+
+def _take(repo, commit, rel):
+    return subprocess.check_output(["git", "-C", repo, "show", "{}:{}".format(commit, rel)])
 
 
 def main(argv):
@@ -28,11 +45,24 @@ def main(argv):
     files = {}
     for name in FILES:
         rel = "{}/{}.py".format(PLUGIN_DIR, name)
-        data = subprocess.check_output(["git", "-C", repo, "show", "{}:{}".format(commit, rel)])
+        data = _take(repo, commit, rel)
         with open(os.path.join(DEST, name + ".py"), "wb") as fh:
             fh.write(data)
         files[name + ".py"] = hashlib.sha256(data).hexdigest()
-    src = {"repo": "DWR_Plugins", "path": PLUGIN_DIR, "commit": commit, "files": files}
+    paths = {}
+    for name, rel in sorted(OUTSIDE.items()):
+        data = _take(repo, commit, rel)
+        with open(os.path.join(DEST, name), "wb") as fh:
+            fh.write(data)
+        files[name] = hashlib.sha256(data).hexdigest()
+        paths[name] = rel
+    src = {
+        "repo": "DWR_Plugins",
+        "path": PLUGIN_DIR,
+        "commit": commit,
+        "files": files,
+        "paths": paths,
+    }
     with open(os.path.join(DEST, "SOURCE.json"), "w", encoding="utf-8") as fh:
         json.dump(src, fh, indent=2, sort_keys=True)
         fh.write("\n")

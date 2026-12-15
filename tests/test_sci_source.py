@@ -33,3 +33,17 @@ def test_no_qgis_import():
         with open(os.path.join(DEST, name), encoding="utf-8") as fh:
             text = fh.read()
         assert "import qgis" not in text and "from qgis" not in text, name
+
+
+def test_paths_name_files_that_live_outside_screening_core():
+    """SOURCE.json path is the Screening core. A file from elsewhere names its own path."""
+    src = _source()
+    paths = src["paths"]
+    assert src["path"] == "DamSafety_Screening/core"
+    for name, rel in paths.items():
+        assert name in src["files"], name
+        assert rel.endswith("/" + name), rel
+        assert not rel.startswith("DamSafety_Screening/core/"), rel
+    for name in src["files"]:
+        if name not in paths:
+            assert name.endswith(".py")
