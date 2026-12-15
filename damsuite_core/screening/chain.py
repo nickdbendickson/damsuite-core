@@ -28,14 +28,15 @@ MANIFEST = "chain-manifest.json"
 #   more_layers.py   vector-layer open          ported here (OGR or a reader)
 #   offline.py       project and layer open     ported here
 #   runner.py        message log                still only in the plugin
-#   dem_download.py  settings and message log   still only in the plugin
+#   dem_download.py  settings and message log   ported here. QgsSettings is
+#                    an injectable getter (default unset). Log lines go to
+#                    Python logging. No QGIS import.
 # workflow.py matches the word only (qgis_process, "this QGIS"). It does not
 # import the package. The 2026-12-05 note that workflow had joined the four
-# does not match this commit. The plugin copies of the two ported files still
+# does not match this commit. The plugin copies of the ported files still
 # import the package until the wrapper pull request.
 QGIS_COUPLED = (
     "DamSafety_Screening/core/runner.py",
-    "DamSafety_Screening/core/dem_download.py",
 )
 
 

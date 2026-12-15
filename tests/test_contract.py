@@ -51,16 +51,16 @@ def test_pyproject_deps_match_landed_imports():
 
 
 def test_qgis_coupled_names_the_unported_screening_files():
-    """Fresh rg on DWR_Plugins 105f509: runner and dem_download still import QGIS.
+    """Fresh rg on DWR_Plugins 105f509: four Screening core files import QGIS.
 
-    more_layers and offline are ported in this package. workflow.py does not
-    import the qgis package.
+    more_layers, offline and dem_download are ported in this package.
+    runner is still only in the plugin. workflow.py does not import the
+    qgis package.
     """
     from damsuite_core.screening.chain import QGIS_COUPLED
 
     assert QGIS_COUPLED == (
         "DamSafety_Screening/core/runner.py",
-        "DamSafety_Screening/core/dem_download.py",
     )
 
 
