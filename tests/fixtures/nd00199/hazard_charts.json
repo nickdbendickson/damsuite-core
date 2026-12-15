@@ -1,0 +1,235 @@
+{
+  "dam_id": "ND00199",
+  "dwr_commit": "7e7a1cc0d270059fed43919092762d06028b4fb9",
+  "files_unchanged_since_stage1_commit": true,
+  "findings": {
+    "habitable_wet_count": {
+      "absorbed": false,
+      "published_mac_boann": "about 8-10",
+      "published_pc_lisflood_fp": 124,
+      "stand_in_chart_points": 6,
+      "why": "The stand-in chart-point count is neither published wet count. absorbed is false, as in the stage 1 golden."
+    },
+    "published_class": {
+      "absorbed": false,
+      "published_mac_boann_class": "Significant",
+      "published_mac_boann_habitable_wet": "about 8-10",
+      "published_pc_lisflood_class": "High",
+      "published_pc_lisflood_habitable_wet": 124,
+      "published_pc_lisflood_lij": 21.3,
+      "stand_in_high": 1,
+      "stand_in_judgment": 5,
+      "stand_in_low": 0,
+      "stand_in_summary": "6 plotted habitable structure(s): 1 high, 5 MEDIUM (judgment), 0 low",
+      "why": "The stand-in is the plugin's 5 by 5 receptor, not the Absaraka flood. Mac Boann stays Significant and PC LISFLOOD-FP stays High. This summary is not a new baseline."
+    },
+    "second_dam_zones": {
+      "absorbed": false,
+      "id": "FIND-3BCA9743",
+      "pinned_zones": null,
+      "published": "High by structures",
+      "why": "No structure layer for this dam is in the repo. No per-structure zone was assigned."
+    }
+  },
+  "no_zone": [
+    {
+      "id": "nd00199-10m-911",
+      "zone": null
+    },
+    {
+      "id": "nd00199-20m-911",
+      "zone": null
+    },
+    {
+      "id": "nd00199-30m-nsi",
+      "zone": null
+    },
+    {
+      "id": "nd00199-30m-fema",
+      "zone": null
+    },
+    {
+      "id": "nd00199-30m-barn",
+      "zone": null
+    },
+    {
+      "id": "nd00199-30m-tower",
+      "zone": null
+    },
+    {
+      "id": "nd00199-30m-finite0",
+      "zone": null
+    },
+    {
+      "id": "nd00199-30m-singlewide",
+      "zone": null
+    },
+    {
+      "id": "nd00199-30m-nowet",
+      "zone": null
+    },
+    {
+      "id": "nd00199-15x20-911",
+      "zone": null
+    }
+  ],
+  "plotting": "The chart PNG is not drawn. DamSafety_Hazard/dvchart.py draw() lines 652-727 imports matplotlib. Plotting is left out.",
+  "points": [
+    {
+      "acer_type": "Habitable",
+      "chart": "house",
+      "depth_ft": 3.0,
+      "id": "nd00199-30m-911",
+      "role": "911",
+      "trace_depth": false,
+      "velocity_fps": 4.0,
+      "zone": "judgment",
+      "zone_csv": "MEDIUM"
+    },
+    {
+      "acer_type": "Habitable",
+      "chart": "house",
+      "depth_ft": 3.0,
+      "id": "nd00199-30m-east-911",
+      "role": "911",
+      "trace_depth": false,
+      "velocity_fps": 1.0,
+      "zone": "judgment",
+      "zone_csv": "MEDIUM"
+    },
+    {
+      "acer_type": "Mobile home",
+      "chart": "mobile",
+      "depth_ft": 3.0,
+      "id": "nd00199-30m-lot12",
+      "role": "911",
+      "trace_depth": false,
+      "velocity_fps": 1.0,
+      "zone": "high",
+      "zone_csv": "high"
+    },
+    {
+      "acer_type": "House on foundation",
+      "chart": "house",
+      "depth_ft": 3.0,
+      "id": "nd00199-30m-reviewed",
+      "role": "reviewed_habitable",
+      "trace_depth": false,
+      "velocity_fps": 1.0,
+      "zone": "judgment",
+      "zone_csv": "MEDIUM"
+    },
+    {
+      "acer_type": "Habitable",
+      "chart": "house",
+      "depth_ft": 3.0,
+      "id": "nd00199-15x25-911",
+      "role": "911",
+      "trace_depth": false,
+      "velocity_fps": 4.0,
+      "zone": "judgment",
+      "zone_csv": "MEDIUM"
+    },
+    {
+      "acer_type": "Habitable",
+      "chart": "house",
+      "depth_ft": 3.0,
+      "id": "nd00199-30m-footprint",
+      "role": "911",
+      "trace_depth": false,
+      "velocity_fps": 4.0,
+      "zone": "judgment",
+      "zone_csv": "MEDIUM"
+    }
+  ],
+  "provenance": {
+    "nd00199-15x25-911": "15 m by 25 m neighbourhood, depth 3 ft and velocity 4 ft/s. House chart. zone is judgment, the same call as nd00199-30m-911. CSV cell MEDIUM.",
+    "nd00199-30m-911": "Stage 1 neighbourhood peaks: depth 3 ft (east cell) and velocity 4 ft/s (north cell), option C. acer_type Habitable, so the house chart (Fig. 5.1). zone('house', 3, 4) is judgment: at 4 ft/s the low boundary is 2.568 ft and the high boundary is 5.616 ft, and a depth on a boundary would take the higher zone. CSV cell MEDIUM. Not a dam class.",
+    "nd00199-30m-east-911": "East cell, finite depth 3 ft and velocity 1 ft/s. House chart. zone('house', 3, 1) is judgment (low boundary 2.916 ft, high boundary 5.968 ft at 1 ft/s). CSV cell MEDIUM.",
+    "nd00199-30m-footprint": "30 m footprint whose only cell centre is the NoData centre, so the neighbourhood peaks are depth 3 ft and velocity 4 ft/s. House chart. zone is judgment. CSV cell MEDIUM.",
+    "nd00199-30m-lot12": "Same east cell, depth 3 ft and velocity 1 ft/s, acer_type Mobile home, so Fig. 5.2. zone('mobile', 3, 1) is high: the high boundary at 1 ft/s is 2.499 ft, and 3 ft is on the mobile depth axis. CSV cell high. This is the one high point in the stand-in summary. It is not the published PC LISFLOOD-FP class.",
+    "nd00199-30m-reviewed": "NSI RES1 reviewed habitable, east cell, depth 3 ft and velocity 1 ft/s. House on foundation. zone is judgment, same boundaries as the east 911 house. Role reviewed_habitable. The review string is still not a zone. CSV cell MEDIUM.",
+    "no_zone": "Dry points, unreviewed non-911 points, and the not-plotted 911 tower are not chart points. They have no zone. The stage 1 flags still do not carry a zone key.",
+    "published_classes": "docs/reference-case.md: Mac Boann Significant, about 8-10 habitable structures wet; PC LISFLOOD-FP High, LIJ 21.3, 124 habitable structures wet. The stand-in summary is 1 high, 5 MEDIUM (judgment), 0 low on 6 points. That summary does not replace either class. findings.published_class.absorbed is false. findings.habitable_wet_count.absorbed is false.",
+    "second_dam": "FIND-3BCA9743 stays High by structures. pinned_zones is null. The structure layer is still missing. findings.second_dam_zones.absorbed is false.",
+    "where": "DWR_Plugins 7e7a1cc0d270059fed43919092762d06028b4fb9 DamSafety_Core/damsuite/tm11_curves.py lines 1-326 (zone table and zone()); DamSafety_Hazard/dvchart.py lines 53-57, 60, 69-71, 296-305, 459-472, 504-555, 559-593 (chart kind, the zone on each point, the summary). constants.py lines 207-212 (REG_05 zone names). Unchanged since 105f50917f41e302b886ae041c239fd49ad04943 (empty diff). The PNG, dvchart.py draw() lines 652-727, is not copied. Stage 1 points: tests/nd00199_hazard.py, the 5 by 5 receptor in test_nodata_receptors.py plus the habitable-only cases in test_dvchart.py."
+  },
+  "reference": {
+    "dam_id": "ND00199",
+    "dwr_id": "DWR-2801",
+    "mac_boann_class": "Significant",
+    "mac_boann_habitable_wet": "about 8-10",
+    "name": "Absaraka",
+    "pc_lisflood_class": "High",
+    "pc_lisflood_habitable_wet": 124,
+    "pc_lisflood_lij": 21.3
+  },
+  "second_dam": {
+    "id": "FIND-3BCA9743",
+    "pinned_zones": null,
+    "published": "High by structures",
+    "why": "docs/reference-case.md names this dam from Step 3 on. Its structure layer is still not in this repo. Stage 2 does not invent per-structure zones for it. It stays High by structures, and it is still missing."
+  },
+  "side_by_side": [
+    {
+      "absorbed": false,
+      "published_class": "Significant",
+      "published_habitable_wet": "about 8-10",
+      "run": "Mac Boann, 1 m cells",
+      "this_stage": "not reproduced"
+    },
+    {
+      "absorbed": false,
+      "published_class": "High",
+      "published_habitable_wet": 124,
+      "published_lij": 21.3,
+      "run": "PC LISFLOOD-FP",
+      "this_stage": "not reproduced"
+    },
+    {
+      "absorbed": false,
+      "published_class": "High by structures",
+      "run": "FIND-3BCA9743",
+      "this_stage": "no per-structure zones; structure layer still missing"
+    }
+  ],
+  "stage1_commit": "105f50917f41e302b886ae041c239fd49ad04943",
+  "stand_in": true,
+  "summary": {
+    "counts": {
+      "911": 5,
+      "by_chart": {
+        "house": {
+          "high": 0,
+          "judgment": 5,
+          "low": 0
+        },
+        "mobile": {
+          "high": 1,
+          "judgment": 0,
+          "low": 0
+        }
+      },
+      "high": 1,
+      "judgment": 5,
+      "low": 0,
+      "reviewed_habitable": 1,
+      "total": 6,
+      "trace": 0
+    },
+    "left_out": {
+      "dry": 0,
+      "no_depth": 6,
+      "not_plotted": 1,
+      "unreviewed_non911": 3,
+      "unreviewed_non911_habitable": 1
+    },
+    "note": "3 unreviewed non-911 wet structure(s) are not plotted (ND 911 address points are the only habitable points on this chart until an engineer reviews them in Hazard); 1 of them Hazard already flags as habitable - they appear here only after that review",
+    "text": "6 plotted habitable structure(s): 1 high, 5 MEDIUM (judgment), 0 low",
+    "title": [
+      "ND00199 Absaraka stand-in (not a flood result) - 5 by 5 plugin receptor, not Mac Boann and not PC LISFLOOD-FP - run ?",
+      "6 plotted habitable structure(s): 1 high, 5 MEDIUM (judgment), 0 low",
+      "Depth-velocity chart, habitable structures only (ND 911 address points until reviewed); peak depth and peak velocity over the structure's wet cells. 3 unreviewed non-911 wet structure(s) are not plotted (ND 911 address points are the only habitable points on this chart until an engineer reviews them in Hazard); 1 of them Hazard already flags as habitable - they appear here only after that review"
+    ]
+  }
+}

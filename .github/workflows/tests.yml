@@ -14,8 +14,24 @@ jobs:
         with:
           python-version: "3.11"
       # QGIS is not installed. GDAL is an optional extra and is not installed
-      # here: tests that open a GeoPackage skip when osgeo is missing.
+      # here: tests that open a GeoPackage skip when osgeo is missing. The
+      # pytest-gdal job runs them.
       - run: pip install pytest numpy scipy
       - run: python -m pytest
         env:
           PYTHONPATH: .
+
+  pytest-gdal:
+    # The GeoPackage readers and writers (more_layers, offline) only run here.
+    # Ubuntu's own GDAL, numpy and scipy, so the bindings match the library.
+    # A fixed image keeps GDAL fixed (3.8.4 on 24.04); ubuntu-latest moves it.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends python3-gdal python3-numpy python3-scipy python3-pytest
+      - run: /usr/bin/python3 -c "from osgeo import gdal; print('GDAL', gdal.__version__)"
+      - run: /usr/bin/python3 -m pytest -rs
+        env:
+          PYTHONPATH: .
+          PYTHONNOUSERSITE: "1"
+          DAMSUITE_REQUIRE_GDAL: "1"
