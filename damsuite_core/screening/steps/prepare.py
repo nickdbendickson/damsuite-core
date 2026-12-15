@@ -84,6 +84,19 @@ def _read(uri, tag, metric, dam, county, log):
             "normal-pool area (DWR normal_area / normal_are) - pick that field unless you "
             "mean it".format(tag, chosen["SA"]))
     to_wgs = io.transformer(layer.srs, io.WGS84)
+    # A county attribute uses inventory.feature_in_county and never opens an outline.
+    # With no such field the plugin asks nd_counties, then dem_download's boxes.
+    # dem_download is not ported. The outline is the same answer for a North
+    # Dakota county, and a point outside those outlines is left out. An unknown
+    # county name is refused up front instead of importing the missing module.
+    county_field = any(str(n).lower() in ("county", "countystate", "county_state") for n in names)
+    canon = ""
+    if county and not county_field:
+        from damsuite_core.screening.science import nd_counties
+        canon = nd_counties.normalize(county)
+        if not canon:
+            from damsuite_core.screening.chain import ChainError
+            raise ChainError("county {!r} is not in the North Dakota outlines".format(county))
     out = []
     for i, feature in enumerate(layer.features):
         geom = feature.geometry()
@@ -98,7 +111,14 @@ def _read(uri, tag, metric, dam, county, log):
             point = None
             if projected is not None and not projected.isEmpty():
                 point = projected.centroid().asPoint()
-            if not inv.feature_in_county(feature, county, point=point):
+            if county_field:
+                inside = inv.feature_in_county(feature, county, point=point)
+            elif point is None:
+                inside = False
+            else:
+                from damsuite_core.screening.science import nd_counties
+                inside = nd_counties.contains(canon, point.x(), point.y())
+            if not inside:
                 continue
         geom.transform(to_wgs)
         if geom.isMultipart():

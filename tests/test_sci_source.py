@@ -23,7 +23,7 @@ def test_every_file_matches_its_pinned_hash():
 
 
 def test_no_unpinned_module():
-    pinned = set(_source()["files"])
+    pinned = {name for name in _source()["files"] if name.endswith(".py")}
     here = {f for f in os.listdir(DEST) if f.endswith(".py") and f != "__init__.py"}
     assert here == pinned
 
@@ -46,4 +46,4 @@ def test_paths_name_files_that_live_outside_screening_core():
         assert not rel.startswith("DamSafety_Screening/core/"), rel
     for name in src["files"]:
         if name not in paths:
-            assert name.endswith(".py")
+            assert name.endswith(".py") or name.endswith(".geojson")

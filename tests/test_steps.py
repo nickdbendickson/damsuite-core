@@ -73,6 +73,128 @@ def _one(layer, dam_id):
     raise AssertionError(dam_id)
 
 
+def test_prepare_keeps_a_point_inside_the_named_county(tmp_path):
+    """No county field: the outline in nd_counties decides. A point outside is left out."""
+    _osgeo()
+    from damsuite_core.screening.steps import prepare
+    dwr = str(tmp_path / "dwr.gpkg")
+    fields = [
+        ("structure_", "real"), ("dam_name", "string"), ("max_dam_he", "real"),
+        ("normal_vol", "real"), ("max_pool_v", "real"), ("normal_are", "real"),
+        ("hazard_cla", "string"), ("status", "string"), ("national_i", "string"),
+        ("dam_length", "real"),
+    ]
+
+    def row(sid, x, y):
+        return ("POINT ({} {})".format(x, y), {
+            "structure_": sid, "dam_name": "D", "max_dam_he": 10, "normal_vol": 1,
+            "max_pool_v": 2, "normal_are": 1, "hazard_cla": "Low", "status": "Intact",
+            "national_i": "", "dam_length": 10,
+        })
+
+    _write_vectors(dwr, 4326, "point", fields, [
+        row(1, -97.1, 46.88),
+        row(2, -104.0, 41.0),
+    ])
+    work = tmp_path / "work"
+    work.mkdir()
+    result = prepare.run({"dwr": dwr, "dwr_units": 1, "county": "Cass"}, str(work), 8)
+    assert result["dam_ids"] == ["DWR-1"]
+
+
+def test_a_layer_without_an_epsg_code_is_not_called_albers_or_wgs84(tmp_path):
+    """A projected CRS with no EPSG code still finds the water body beside the dam.
+
+    The search box is transformed with that CRS. It is not compared as Albers
+    metres, and the storage output is not labelled EPSG:4326.
+    """
+    pytest.importorskip("scipy", reason="below-pool volume")
+    gdal, ogr, osr = _osgeo()
+    import numpy as np
+    from damsuite_core.screening.steps import io, storage
+
+    local = osr.SpatialReference()
+    local.ImportFromProj4(
+        "+proj=tmerc +lat_0=47 +lon_0=-97 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs")
+    local.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
+    assert io.epsg_of(local) is None
+
+    def write_local(path, geom_kind, fields, rows):
+        if os.path.exists(path):
+            os.remove(path)
+        dataset = ogr.GetDriverByName("GPKG").CreateDataSource(path)
+        wkb = ogr.wkbPoint if geom_kind == "point" else ogr.wkbPolygon
+        layer = dataset.CreateLayer("layer", local, wkb)
+        kinds = {"real": ogr.OFTReal, "string": ogr.OFTString}
+        for name, kind in fields:
+            layer.CreateField(ogr.FieldDefn(name, kinds[kind]))
+        defn = layer.GetLayerDefn()
+        for wkt, attrs in rows:
+            feature = ogr.Feature(defn)
+            for name, kind in fields:
+                value = attrs.get(name)
+                if value is not None:
+                    feature.SetField(name, float(value) if kind == "real" else value)
+            feature.SetGeometry(ogr.CreateGeometryFromWkt(wkt))
+            layer.CreateFeature(feature)
+        dataset = None
+
+    work = tmp_path / "work"
+    work.mkdir()
+    dams = str(work / "1_dams.gpkg")
+    write_local(dams, "point", [
+        ("dam_id", "string"), ("height_m", "real"), ("inv_max_m3", "real"),
+    ], [("POINT (0 0)", {"dam_id": "DWR-9", "height_m": 8, "inv_max_m3": 1000})])
+    water = str(tmp_path / "water.gpkg")
+    write_local(water, "polygon", [("name", "string")], [(
+        "POLYGON ((10 20, 40 20, 40 50, 10 50, 10 20))", {"name": "pool"},
+    )])
+    to_alb = io.transformer(local, io.ALBERS)
+    probe = io.Geometry.point(0, 0)
+    probe.transform(to_alb)
+    origin = probe.asPoint()
+    dem = np.full((12, 12), 108.0)
+    dem[0:6, 0:6] = 100.0
+    # The pool sits north-east of the dam. Place the grid on the dam point.
+    gt = (origin.x() - 30.0, 10.0, 0.0, origin.y() + 90.0, 0.0, -10.0)
+    _write_dem(str(work / "2_terrain" / "dam_DWR-9.tif"), dem, gt)
+    result = storage.run({
+        "dams": dams, "waterbodies": water, "demdir": str(work / "2_terrain"),
+    }, str(work), 8)
+    assert "no waterbody" not in " ".join(result["log"])
+    out = io.read_layer(result["out"])
+    assert out.epsg() != 4326
+    assert io.epsg_of(out.srs) is None
+    stored = out.features[0]
+    assert stored["stor_method"] != "none"
+    assert "FAILED" not in str(stored["stor_notes"] or "")
+
+
+def test_a_dams_layer_with_no_crs_is_refused(tmp_path):
+    _osgeo()
+    from damsuite_core.screening.chain import ChainError
+    from damsuite_core.screening.steps import storage
+    dams = str(tmp_path / "dams.gpkg")
+    gdal, ogr, _osr = _osgeo()
+    dataset = ogr.GetDriverByName("GPKG").CreateDataSource(dams)
+    layer = dataset.CreateLayer("dams", None, ogr.wkbPoint)
+    layer.CreateField(ogr.FieldDefn("dam_id", ogr.OFTString))
+    feature = ogr.Feature(layer.GetLayerDefn())
+    feature.SetField("dam_id", "DWR-1")
+    feature.SetGeometry(ogr.CreateGeometryFromWkt("POINT (500000 5200000)"))
+    layer.CreateFeature(feature)
+    dataset = None
+    water = str(tmp_path / "water.gpkg")
+    _write_vectors(water, 5070, "polygon", [("name", "string")], [(
+        "POLYGON ((0 0, 1 0, 1 1, 0 0))", {"name": "pool"},
+    )])
+    work = tmp_path / "work"
+    work.mkdir()
+    with pytest.raises(ChainError, match="no CRS"):
+        storage.run({"dams": dams, "waterbodies": water}, str(work), 8)
+    assert not (work / "3_dams_storage.gpkg").exists()
+
+
 def test_unported_steps_raise_until_the_caller_passes_one():
     steps = default_steps()
     assert list(steps) == list(STEPS)

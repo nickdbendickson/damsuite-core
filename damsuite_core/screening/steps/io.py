@@ -292,15 +292,58 @@ def epsg_srs(epsg):
     return srs
 
 
+def known_srs(srs):
+    """False for a missing CRS and for GDAL's placeholder when a GeoPackage has none.
+
+    That placeholder is an undefined geographic SRS. Treating its coordinates as
+    degrees, or labelling them WGS84, moves a projected point.
+    """
+    if srs is None:
+        return False
+    name = srs.GetName() or ""
+    return "Undefined" not in name
+
+
+def _no_crs():
+    from damsuite_core.screening.chain import ChainError
+    raise ChainError("a layer has no CRS; it is not treated as WGS84 or Albers")
+
+
+def _same(src, dst):
+    try:
+        return bool(src.IsSame(dst))
+    except Exception:
+        return False
+
+
 def transformer(src_srs, dst_epsg):
-    """CoordinateTransformation, or None when src is already dst (no work to do)."""
+    """CoordinateTransformation into an EPSG code, or None when src is already that CRS.
+
+    A layer with no CRS is an error. It is not assumed to be the destination.
+    """
     from osgeo import osr
-    if src_srs is None:
-        return None
+    if not known_srs(src_srs):
+        _no_crs()
     src = _traditional(src_srs)
-    if epsg_of(src) == int(dst_epsg):
-        return None
     dst = epsg_srs(dst_epsg)
+    if _same(src, dst):
+        return None
+    return osr.CoordinateTransformation(src, dst)
+
+
+def transformer_between(src_srs, dst_srs):
+    """CoordinateTransformation between two layer CRS, or None when they match.
+
+    The destination is the layer's own SRS, including one with no EPSG code.
+    A missing SRS is an error. EPSG:5070 is not substituted for it.
+    """
+    from osgeo import osr
+    if not known_srs(src_srs) or not known_srs(dst_srs):
+        _no_crs()
+    src = _traditional(src_srs)
+    dst = _traditional(dst_srs)
+    if _same(src, dst):
+        return None
     return osr.CoordinateTransformation(src, dst)
 
 
@@ -399,11 +442,19 @@ def _coerce(value, kind):
     return int(value)
 
 
-def write_layer(path, layer_name, epsg, geom_kind, field_defs, rows):
+def _as_srs(srs_or_epsg):
+    """An EPSG integer, a spatial reference, or None (unlabeled, not WGS84)."""
+    if srs_or_epsg is None or isinstance(srs_or_epsg, int):
+        return None if srs_or_epsg is None else epsg_srs(srs_or_epsg)
+    return _traditional(srs_or_epsg)
+
+
+def write_layer(path, layer_name, srs_or_epsg, geom_kind, field_defs, rows):
     """Write one GeoPackage layer, replacing the file.
 
     rows is an iterable of (Geometry or None, {field: value}). Nulls stay null.
-    geom_kind is "point" or "line".
+    geom_kind is "point" or "line". srs_or_epsg is an EPSG code or the layer's
+    own spatial reference. None writes no CRS. It does not mean EPSG:4326.
     """
     from osgeo import ogr
 
@@ -412,7 +463,7 @@ def write_layer(path, layer_name, epsg, geom_kind, field_defs, rows):
         os.remove(path)
     driver = ogr.GetDriverByName("GPKG")
     dataset = driver.CreateDataSource(path)
-    srs = epsg_srs(epsg)
+    srs = _as_srs(srs_or_epsg)
     wkb = ogr.wkbPoint if geom_kind == "point" else ogr.wkbLineString
     layer = dataset.CreateLayer(layer_name, srs, wkb)
     for name, kind in field_defs:

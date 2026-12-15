@@ -22,7 +22,9 @@ DEST = os.path.join(HERE, "damsuite_core", "screening", "science")
 PLUGIN_DIR = "DamSafety_Screening/core"
 FILES = ("gridutil", "breach_hydro", "breach_dir", "storage", "reservoir",
          "domain", "hydrocond", "triage", "estimate",
-         "inventory", "dugouts", "errors", "proposed")
+         "inventory", "dugouts", "errors", "proposed", "nd_counties")
+# Non-Python bytes the modules above open from beside themselves.
+DATA = ("nd_counties.geojson",)
 # dest name -> path in the DWR_Plugins tree. Not under PLUGIN_DIR.
 OUTSIDE = {
     "structure_flags.py": "DamSafety_Core/damsuite/structure_flags.py",
@@ -49,6 +51,12 @@ def main(argv):
         with open(os.path.join(DEST, name + ".py"), "wb") as fh:
             fh.write(data)
         files[name + ".py"] = hashlib.sha256(data).hexdigest()
+    for name in DATA:
+        rel = "{}/{}".format(PLUGIN_DIR, name)
+        data = _take(repo, commit, rel)
+        with open(os.path.join(DEST, name), "wb") as fh:
+            fh.write(data)
+        files[name] = hashlib.sha256(data).hexdigest()
     paths = {}
     for name, rel in sorted(OUTSIDE.items()):
         data = _take(repo, commit, rel)

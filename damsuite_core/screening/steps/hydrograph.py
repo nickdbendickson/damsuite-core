@@ -272,8 +272,10 @@ def run(dam, work, reach):
 
     log.pushInfo("breach hydrographs: {} ok, {} failed".format(done, fail) + (
         ", {} with no breach flood (tool 16: nothing above the natural ground)".format(skipped) if skipped else ""))
+    if not io.known_srs(dams.srs):
+        raise ChainError("dams layer has no CRS; it is not treated as WGS84")
     dest = io.output_path(work, "5", "OUT")
-    io.write_layer(dest, "dams", dams.epsg() or io.WGS84, "point", out_defs, rows)
+    io.write_layer(dest, "dams", dams.srs, "point", out_defs, rows)
     return {
         "out": dest, "hydrographs": outdir, "n": done, "failed": fail, "skipped": skipped,
         "dam_ids": ids, "log": log.lines,

@@ -88,7 +88,7 @@ def _line_index(lines, lid):
     return out
 
 
-def _line_vertices(lines, by_id, dam_id, dam_albers, to_albers, match_m):
+def _line_vertices(lines, by_id, dam_id, dam_albers, to_albers, line_srs, match_m):
     """Vertices of the dam line in EPSG:5070. _common.py dam_line_verts lines 655-686."""
     candidates = []
     sid = None
@@ -106,7 +106,7 @@ def _line_vertices(lines, by_id, dam_id, dam_albers, to_albers, match_m):
     elif lines is not None:
         point = dam_albers.asPoint()
         xmin, ymin, xmax, ymax = point.x() - match_m, point.y() - match_m, point.x() + match_m, point.y() + match_m
-        back = io.transformer(io.epsg_srs(io.ALBERS), lines.epsg() or io.ALBERS)
+        back = io.transformer_between(io.epsg_srs(io.ALBERS), line_srs)
         box = io.transform_box(back, xmin, ymin, xmax, ymax)
         for feature in lines.in_box(*box):
             geom = feature.geometry()
@@ -164,7 +164,7 @@ def run(dam, work, reach):
     out_defs = list(dams.field_defs) + NEW_FIELDS + ANCHOR_FIELDS
     to_albers = io.transformer(dams.srs, io.ALBERS)
     water_to_albers = io.transformer(waters.srs, io.ALBERS)
-    albers_to_water = io.transformer(io.epsg_srs(io.ALBERS), waters.epsg() or io.ALBERS)
+    albers_to_water = io.transformer_between(io.epsg_srs(io.ALBERS), waters.srs)
     lines_uri = io.layer_uri(dam, work, "dam_lines", ("dam_lines.gpkg",), "dam_lines")
     lines = io.read_layer(lines_uri) if lines_uri else None
     line_to_albers = io.transformer(lines.srs, io.ALBERS) if lines is not None else None
@@ -217,7 +217,8 @@ def run(dam, work, reach):
             height = _optional_float(feature, names, "height_m")
             mc = mc_note = None
             if lines is not None:
-                verts, how = _line_vertices(lines, by_id, dam_id, geom, line_to_albers, search)
+                verts, how = _line_vertices(
+                    lines, by_id, dam_id, geom, line_to_albers, lines.srs, search)
                 mc = cm.midcrest_on_dem(verts, array, gt, (point.x(), point.y())) if verts else None
                 if mc is not None:
                     n_mid += 1
@@ -330,6 +331,5 @@ def run(dam, work, reach):
     else:
         log.pushInfo("no dam lines given: the crest is read near each dam point (not at mid-crest)")
     dest = io.output_path(work, "3", "OUT")
-    epsg = dams.epsg() or io.WGS84
-    io.write_layer(dest, "dams", epsg, "point", out_defs, rows)
+    io.write_layer(dest, "dams", dams.srs, "point", out_defs, rows)
     return {"out": dest, "curves": curves, "n": len(rows), "dam_ids": ids, "log": log.lines}

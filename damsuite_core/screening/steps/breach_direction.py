@@ -85,10 +85,10 @@ def run(dam, work, reach):
 
     to_albers = io.transformer(dams.srs, io.ALBERS)
     line_to_albers = io.transformer(lines.srs, io.ALBERS)
-    albers_to_line = io.transformer(io.epsg_srs(io.ALBERS), lines.epsg() or io.ALBERS)
+    albers_to_line = io.transformer_between(io.epsg_srs(io.ALBERS), lines.srs)
     water_to_albers = io.transformer(waters.srs, io.ALBERS) if waters is not None else None
     albers_to_water = (
-        io.transformer(io.epsg_srs(io.ALBERS), waters.epsg() or io.ALBERS) if waters is not None else None)
+        io.transformer_between(io.epsg_srs(io.ALBERS), waters.srs) if waters is not None else None)
     names = dams.fields().names()
     stats = {"line": 0, "fallback": 0, "none": 0, "low": 0, "by_id": 0, "mid": 0}
 
