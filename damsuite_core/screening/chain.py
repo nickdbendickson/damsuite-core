@@ -43,10 +43,23 @@ class ChainError(Exception):
     """The chain did not start, or a step refused. No partial class is published."""
 
 
+def _dem_stamp(path):
+    """Size and mtime of the DEM file, so a DEM replaced at the same path reruns."""
+    if not path:
+        return None
+    try:
+        st = os.stat(path)
+    except (OSError, TypeError, ValueError):
+        return None
+    return [st.st_size, st.st_mtime_ns]
+
+
 def _digest(dam, max_extent_mi, step):
+    # The whole dam record is hashed: height, storage, breach method, Manning n
+    # or z-unit can each move a result, so a change to any key reruns.
     payload = {
-        "dam_id": dam.get("dam_id"),
-        "dem": dam.get("dem"),
+        "dam": dam,
+        "dem_stamp": _dem_stamp(dam.get("dem")),
         "max_extent_mi": max_extent_mi,
         "step": step,
     }
@@ -96,8 +109,9 @@ def run_chain(dam, work, max_extent_mi, steps, resume=True, dem_ok=None):
 
     max_extent_mi is required and must be > 0. It is passed to every step.
     resume skips a step only when its input digest still matches. A changed
-    reach, DEM or dam id reruns from that step on. Missing step functions
-    are an error, not a skip.
+    reach, any changed key of the dam record, or a DEM file replaced at the
+    same path reruns from that step on. Missing step functions are an
+    error, not a skip.
     """
     try:
         reach = float(max_extent_mi)

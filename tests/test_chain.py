@@ -48,6 +48,46 @@ def test_resume_reruns_when_the_reach_changes(tmp_path):
     assert {reach for _, reach in log} == {6}
 
 
+@pytest.mark.parametrize("key, value", [
+    ("height_ft", 21.0),
+    ("storage_acft", 1700.0),
+    ("breach_method", "macdonald"),
+    ("manning_n", 0.06),
+    ("z_units", "ft"),
+])
+def test_resume_reruns_when_a_dam_input_changes(tmp_path, key, value):
+    log = []
+    steps = _steps(log)
+    dam = {
+        "dam_id": "ND00199", "dem": "/data/dem.tif", "height_ft": 20.0,
+        "storage_acft": 1615.496, "breach_method": "froehlich",
+        "manning_n": 0.05, "z_units": "auto",
+    }
+    run_chain(dam, str(tmp_path), 8, steps)
+    log.clear()
+    run_chain(dict(dam), str(tmp_path), 8, steps)
+    assert log == []
+    changed = dict(dam, **{key: value})
+    run_chain(changed, str(tmp_path), 8, steps)
+    assert [name for name, _ in log] == list(STEPS)
+
+
+def test_resume_reruns_when_the_dem_file_is_replaced(tmp_path):
+    dem = tmp_path / "dem.tif"
+    dem.write_bytes(b"first")
+    work = str(tmp_path / "work")
+    log = []
+    steps = _steps(log)
+    dam = {"dam_id": "ND00199", "dem": str(dem)}
+    run_chain(dam, work, 8, steps)
+    log.clear()
+    run_chain(dam, work, 8, steps)
+    assert log == []
+    dem.write_bytes(b"second, longer")
+    run_chain(dam, work, 8, steps)
+    assert [name for name, _ in log] == list(STEPS)
+
+
 def test_a_missing_step_is_not_skipped(tmp_path):
     with pytest.raises(ChainError, match="flood"):
         run_chain({"dam_id": "ND00199"}, str(tmp_path), 8, {"prepare": lambda *a: None})
