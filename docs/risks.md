@@ -14,7 +14,7 @@
 
 ## Cost
 
-- Hazard is on the order of 66k lines and is written against QGIS layers. Step 3 is weeks.
+- Hazard is about 72k lines of Python outside its tests, 91k with them (`DamSafety_Hazard`, 122 top-level modules, on DWR_Plugins `7e7a1cc`, 2026-12-15). It is written against QGIS layers. Step 3 is weeks.
 - Two front ends over one core drift unless this package has its own tests and its own version. `damsuite_core.__version__` is that version. It is not the plugin version.
 - GDAL is still required. It is a library, not a 2.9 GB / 243-package QGIS env.
 
