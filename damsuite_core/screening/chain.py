@@ -22,14 +22,12 @@ STEPS = (
 
 MANIFEST = "chain-manifest.json"
 
-# Fresh rg on DWR_Plugins 7e7a1cc0d270059fed43919092762d06028b4fb9
-# (2026-12-15). DamSafety_Screening/core still has 52 Python files. `rg -i qgis`
-# names 36 of them. The same four import the qgis package as on 105f509
-# (2026-12-14):
+# Fresh rg on DWR_Plugins main 105f50917f41e302b886ae041c239fd49ad04943
+# (2026-12-14). DamSafety_Screening/core has 52 Python files. `rg -i qgis`
+# names 36 of them. Four import the qgis package:
 #   more_layers.py   vector-layer open          ported here (OGR or a reader)
 #   offline.py       project and layer open     ported here
-#   runner.py        message log                ported here (Python logging;
-#                                               not wired into run_chain)
+#   runner.py        message log                still only in the plugin
 #   dem_download.py  settings and message log   ported here. QgsSettings is
 #                    an injectable getter (default unset). Log lines go to
 #                    Python logging. No QGIS import.
@@ -37,7 +35,9 @@ MANIFEST = "chain-manifest.json"
 # import the package. The 2026-12-05 note that workflow had joined the four
 # does not match this commit. The plugin copies of the ported files still
 # import the package until the wrapper pull request.
-QGIS_COUPLED = ()
+QGIS_COUPLED = (
+    "DamSafety_Screening/core/runner.py",
+)
 
 
 class ChainError(Exception):
