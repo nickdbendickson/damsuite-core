@@ -26,7 +26,7 @@ def test_every_file_matches_its_pinned_hash():
 
 
 def test_no_unpinned_module():
-    pinned = set(_source()["files"])
+    pinned = {name for name in _source()["files"] if name.endswith(".py")}
     here = {f for f in os.listdir(DEST) if f.endswith(".py") and f != "__init__.py"}
     assert here == pinned
 
@@ -36,3 +36,17 @@ def test_no_qgis_import():
         with open(os.path.join(DEST, name), encoding="utf-8") as fh:
             text = fh.read()
         assert "import qgis" not in text and "from qgis" not in text, name
+
+
+def test_paths_name_files_that_live_outside_screening_core():
+    """SOURCE.json path is the Screening core. A file from elsewhere names its own path."""
+    src = _source()
+    paths = src["paths"]
+    assert src["path"] == "DamSafety_Screening/core"
+    for name, rel in paths.items():
+        assert name in src["files"], name
+        assert rel.endswith("/" + name), rel
+        assert not rel.startswith("DamSafety_Screening/core/"), rel
+    for name in src["files"]:
+        if name not in paths:
+            assert name.endswith(".py") or name.endswith(".geojson")

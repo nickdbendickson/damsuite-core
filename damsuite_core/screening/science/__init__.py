@@ -1,18 +1,18 @@
-"""Screening science that imports no QGIS: grid helpers, breach direction and
-hydrograph, storage, reservoir, domain, hydro-conditioning, triage, the
-estimate step, the LISFLOOD-FP deck writers (solver_io), the built-in
-shallow-water engine (fv_engine) and plain failure notes (errors).
+"""Screening science that imports no QGIS.
 
-Every module here is a byte-identical copy of the same file in
-DWR_Plugins DamSafety_Screening/core at the commit named in SOURCE.json.
-Do not edit them here: change the plugin's copy, then run
-tools/sync_screening_science.py so the two stay one copy. The test
+The chain-step modules (grid helpers, breach direction and hydrograph,
+storage, reservoir, domain, hydro-conditioning, triage, the estimate step),
+the flood-driver helpers (solver_io, fv_engine, errors), the download
+helpers (dem_zunit, nd_counties, proj_offline, terrain, solve_gate,
+warp_opts, lidar_tnm) and the inventory, dugout and proposed modules are
+byte-identical copies of DamSafety_Screening/core. structure_flags,
+gdalsafe, layout and midcrest are the same kind of copy from elsewhere in
+the plugins; SOURCE.json `paths` names those files. nd_counties.geojson is
+pinned beside nd_counties.py. nd_outline_5070.json is pinned under
+SOURCE.json `data`. Do not edit them here: change the plugin's copy, then
+run tools/sync_screening_science.py so the two stay one copy. The test
 tests/test_sci_source.py fails if a file and SOURCE.json disagree.
 
-The chain files are grid helpers, breach direction and hydrograph, storage,
-reservoir, domain, hydro-conditioning, triage and the estimate step. The
-download helpers pinned the same way are dem_zunit, nd_counties (with
-nd_counties.geojson and nd_outline_5070.json), proj_offline, terrain,
-solve_gate, warp_opts and lidar_tnm. screening/dem_download.py calls them
-as siblings; the pinned bytes are not edited to do that.
+screening/dem_download.py calls the download helpers as siblings; the
+pinned bytes are not edited to do that.
 """
