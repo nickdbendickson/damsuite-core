@@ -195,6 +195,38 @@ def test_a_dams_layer_with_no_crs_is_refused(tmp_path):
     assert not (work / "3_dams_storage.gpkg").exists()
 
 
+def test_hydrograph_refuses_a_missing_crs_before_writing(tmp_path):
+    """A dams layer with no CRS is refused before any hydrograph file is replaced."""
+    _gdal, ogr, _osr = _osgeo()
+    from damsuite_core.screening.steps import hydrograph
+
+    dams = str(tmp_path / "dams.gpkg")
+    dataset = ogr.GetDriverByName("GPKG").CreateDataSource(dams)
+    layer = dataset.CreateLayer("dams", None, ogr.wkbPoint)
+    for name, kind in (("dam_id", ogr.OFTString), ("est_pool_m", ogr.OFTReal),
+                       ("est_crest_m", ogr.OFTReal), ("height_m", ogr.OFTReal)):
+        layer.CreateField(ogr.FieldDefn(name, kind))
+    feature = ogr.Feature(layer.GetLayerDefn())
+    feature.SetField("dam_id", "DWR-1")
+    feature.SetField("est_pool_m", 1.0)
+    feature.SetField("est_crest_m", 5.0)
+    feature.SetField("height_m", 4.0)
+    feature.SetGeometry(ogr.CreateGeometryFromWkt("POINT (0 0)"))
+    layer.CreateFeature(feature)
+    dataset = None
+    curves = tmp_path / "curves"
+    curves.mkdir()
+    (curves / "curve_DWR-1.csv").write_text("elev_m,storage_m3\n0,0\n5,1000\n")
+    work = tmp_path / "work"
+    kept = work / "5_hydrographs" / "hydro_DWR-1_td.csv"
+    kept.parent.mkdir(parents=True)
+    kept.write_text("keep\n")
+    with pytest.raises(ChainError, match="no CRS"):
+        hydrograph.run({"dams": dams, "curves": str(curves)}, str(work), 8)
+    assert kept.read_text() == "keep\n"
+    assert not (work / "5_dams_breach.gpkg").exists()
+
+
 def test_unported_steps_raise_until_the_caller_passes_one():
     steps = default_steps()
     assert list(steps) == list(STEPS)

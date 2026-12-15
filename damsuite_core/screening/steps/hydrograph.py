@@ -92,10 +92,12 @@ def run(dam, work, reach):
     dams_uri = dam.get("dams") or io.output_file(work, "3", "OUT")
     if not dams_uri:
         raise ChainError("no dams-with-storage layer (3_dams_storage.gpkg)")
+    dams = io.read_layer(dams_uri)
+    if not io.known_srs(dams.srs):
+        raise ChainError("dams layer has no CRS; it is not treated as WGS84")
     curves = dam.get("curves") or io.output_path(work, "3", "CURVES")
     outdir = dam.get("hydrographs") or io.output_path(work, "5", "OUTDIR")
     os.makedirs(outdir, exist_ok=True)
-    dams = io.read_layer(dams_uri)
     points_uri = dam.get("breach_points") or io.output_file(work, "4", "OUTP")
     breach_points = io.read_layer(points_uri) if points_uri else None
     mode_value = dam.get("breach_mode", 0)
@@ -272,8 +274,6 @@ def run(dam, work, reach):
 
     log.pushInfo("breach hydrographs: {} ok, {} failed".format(done, fail) + (
         ", {} with no breach flood (tool 16: nothing above the natural ground)".format(skipped) if skipped else ""))
-    if not io.known_srs(dams.srs):
-        raise ChainError("dams layer has no CRS; it is not treated as WGS84")
     dest = io.output_path(work, "5", "OUT")
     io.write_layer(dest, "dams", dams.srs, "point", out_defs, rows)
     return {
