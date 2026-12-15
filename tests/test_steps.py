@@ -339,9 +339,11 @@ def test_a_failed_storage_rerun_does_not_leave_its_curve(tmp_path):
 
 
 def test_unported_steps_raise_until_the_caller_passes_one():
+    from damsuite_core.screening.steps import INJECTED_ONLY
     steps = default_steps()
     assert list(steps) == list(STEPS)
-    for name in ("terrain", "triage", "flood", "classify"):
+    assert INJECTED_ONLY == ("classify",)
+    for name in INJECTED_ONLY:
         with pytest.raises(ChainError, match=name + " is not ported yet; pass your own"):
             steps[name]({"dam_id": "ND00199"}, "work", 8.0)
     with pytest.raises(ChainError, match="unknown steps"):
