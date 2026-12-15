@@ -24,9 +24,11 @@ FILES = ("gridutil", "breach_hydro", "breach_dir", "storage", "reservoir",
          "domain", "hydrocond", "triage", "estimate", "solver_io", "fv_engine",
          "errors", "dem_zunit", "nd_counties", "proj_offline", "terrain",
          "solve_gate", "warp_opts", "lidar_tnm",
-         "inventory", "dugouts", "proposed")
+         "inventory", "dugouts", "proposed",
+         # tools 6 and 8: the ND hazard rules and the road traffic-count helpers
+         "hazard", "nd_hazard", "road_aadt", "aadt_join")
 # Non-Python bytes the modules above open from beside themselves.
-DATA = ("nd_counties.geojson", "nd_outline_5070.json")
+DATA = ("nd_counties.geojson", "nd_outline_5070.json", "acer_tm11_charts.json")
 # dest name -> path in the DWR_Plugins tree. Not under PLUGIN_DIR.
 OUTSIDE = {
     "structure_flags.py": "DamSafety_Core/damsuite/structure_flags.py",
@@ -34,6 +36,17 @@ OUTSIDE = {
     "layout.py": "DamSafety_Core/damsuite/layout.py",
     "midcrest.py": "DamSafety_Core/damsuite/midcrest.py",
 }
+# dest name -> path. Written to damsuite_core/screening/damsuite/, because the
+# pinned science files import them as `from ..damsuite import <name>`
+# (nd_hazard: tm11_curves, nodata_sample; aadt_join: suitegpkg; lidar_tnm:
+# gdalsafe). Hashes go in SOURCE.json under "damsuite".
+DAMSUITE = {
+    "gdalsafe.py": "DamSafety_Core/damsuite/gdalsafe.py",
+    "tm11_curves.py": "DamSafety_Core/damsuite/tm11_curves.py",
+    "nodata_sample.py": "DamSafety_Core/damsuite/nodata_sample.py",
+    "suitegpkg.py": "DamSafety_Core/damsuite/suitegpkg.py",
+}
+SHIM_DEST = os.path.join(HERE, "damsuite_core", "screening", "damsuite")
 
 
 def _take(repo, commit, rel):
@@ -66,8 +79,15 @@ def main(argv):
             fh.write(data)
         files[name] = hashlib.sha256(data).hexdigest()
         paths[name] = rel
+    shim = {}
+    for name, rel in sorted(DAMSUITE.items()):
+        data = _take(repo, commit, rel)
+        with open(os.path.join(SHIM_DEST, name), "wb") as fh:
+            fh.write(data)
+        shim[name] = {"path": rel, "sha256": hashlib.sha256(data).hexdigest()}
     src = {
         "repo": "DWR_Plugins",
+        "damsuite": shim,
         "path": PLUGIN_DIR,
         "commit": commit,
         "files": files,
@@ -76,7 +96,8 @@ def main(argv):
     with open(os.path.join(DEST, "SOURCE.json"), "w", encoding="utf-8") as fh:
         json.dump(src, fh, indent=2, sort_keys=True)
         fh.write("\n")
-    print("synced {} files ({} outside Screening core) from {}".format(len(files), len(paths), commit[:10]))
+    print("synced {} files ({} outside Screening core) and {} damsuite files from {}".format(
+        len(files), len(paths), len(shim), commit[:10]))
     return 0
 
 
