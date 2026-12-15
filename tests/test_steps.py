@@ -291,6 +291,23 @@ def test_a_failed_rewrite_keeps_the_previous_geopackage(tmp_path):
     assert not os.path.exists(path + ".previous")
     assert not os.path.exists(arrows + ".previous")
 
+    fresh = str(tmp_path / "4_breach_points.gpkg")
+    monkeypatch.setattr(os, "replace", fail_the_second_publish)
+    try:
+        with pytest.raises(OSError, match="replace failed"):
+            io.write_layers([
+                (fresh, "breach_points", 5070, "point", [("dam_id", "string")], [
+                    (io.Geometry.point(0, 0), {"dam_id": "new"}),
+                ]),
+                (arrows, "flow_arrows", 5070, "line", [("dam_id", "string")], [
+                    (io.Geometry.line([(0, 0), (3, 0)]), {"dam_id": "new"}),
+                ]),
+            ])
+    finally:
+        monkeypatch.undo()
+    assert not os.path.exists(fresh)
+    assert [feature["dam_id"] for feature in io.read_layer(arrows).features] == ["keep"]
+
 
 def test_a_failed_storage_rerun_does_not_leave_its_curve(tmp_path):
     pytest.importorskip("scipy", reason="below-pool volume")

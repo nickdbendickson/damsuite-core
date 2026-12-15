@@ -540,6 +540,10 @@ def _publish_all(temps):
         for path, backup in reversed(published):
             if backup and os.path.exists(backup):
                 os.replace(backup, path)
+            elif not backup:
+                # This destination did not exist before. Leaving the new file
+                # would split the pair (new points, no new arrows).
+                _discard(path)
         raise
     for _path, backup in published:
         if backup:
