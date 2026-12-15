@@ -2,7 +2,7 @@
   "dam_id": "ND00199",
   "recorded": "2026-12-15",
   "core_version": "0.1.0",
-  "provenance": "Regression record of damsuite-core 0.1.0's built-in terrain, triage and flood steps on the ND00199 stand-in grid (tests/nd00199_case.py) with the pinned hydrograph and breach of golden.json. Not a published value and not a golden.json pin. Triage settings are the golden envelope's (n 0.05, margin 0.15 m, volume factor 2, corridor off). Flood: built-in engine (science/fv_engine.py), cached clip only, 1 h simulated, corridor and cascade off. Written by the port, checked by tests/test_nd00199_steps_golden.py.",
+  "provenance": "Regression record of damsuite-core 0.1.0's built-in terrain, triage, flood and classify steps on the ND00199 stand-in grid (tests/nd00199_case.py) with the pinned hydrograph and breach of golden.json. Not a published value and not a golden.json pin. Triage settings are the golden envelope's (n 0.05, margin 0.15 m, volume factor 2, corridor off). Flood: built-in engine (science/fv_engine.py), cached clip only, 1 h simulated, corridor and cascade off. Written by the port, checked by tests/test_nd00199_steps_golden.py.",
   "terrain": {
     "radius_m": 200,
     "clip_cells": [
@@ -33,5 +33,13 @@
     "max_vel_ms": 3.074911,
     "max_dv_m2s": 9.671384,
     "area_ha": 18.6
+  },
+  "classify": {
+    "hz_class": "Low",
+    "hz_conf": "review",
+    "n_bldg_wet": 0,
+    "hz_reason": "nothing listed in ND 5.2 reached",
+    "criterion": "acer_tm11",
+    "structures": "empty layer (the stand-in has no receptors)"
   }
 }

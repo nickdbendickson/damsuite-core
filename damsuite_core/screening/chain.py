@@ -2,7 +2,9 @@
 
 The step functions are passed in. This module decides the order, whether a
 finished step may be skipped, and whether the DEM opened. It does not compute
-a depth.
+a depth. steps.default_steps() gives the built-in function of each of the
+eight STEPS (screening/steps/, ports of the Screening tools at DWR_Plugins
+7e7a1cc); each is fn(dam, work, reach).
 """
 
 import hashlib
@@ -33,7 +35,7 @@ VERSION_KEY = "core_version"
 #   more_layers.py   vector-layer open          ported here (OGR or a reader)
 #   offline.py       project and layer open     ported here
 #   runner.py        message log                ported here (Python logging;
-#                                               not wired into run_chain)
+#                                               the flood step calls it)
 #   dem_download.py  settings and message log   ported here. QgsSettings is
 #                    an injectable getter (default unset). Log lines go to
 #                    Python logging. No QGIS import.

@@ -1,4 +1,4 @@
-"""terrain, triage and flood as chain steps, and the chain through default_steps.
+"""terrain, triage and flood as chain steps, and all eight through default_steps.
 
 Synthetic EPSG:5070 DEMs and GeoPackages, as tests/test_steps.py. GDAL cases
 skip without osgeo. Nothing here downloads: a 3DEP request goes to a fake
@@ -377,25 +377,24 @@ def test_flood_skips_a_triage_clear_and_refuses_lisflood_without_the_program(tmp
 
 # ------------------------------------------------------------------ the chain
 def test_run_chain_with_the_built_in_steps(tmp_path):
-    """prepare to flood through default_steps; classify is passed in."""
+    """All eight steps through default_steps(), nothing injected."""
     pytest.importorskip("scipy", reason="below-pool volume")
     _osgeo()
     from damsuite_core.screening.steps import io
+    from test_steps_classify import _structures
+    houses = str(tmp_path / "houses.gpkg")
+    # Far down the valley side, above any flood. The flood step does not read it
+    # (no buildings mode), so its structures gate does not see it.
+    _structures(houses, [(2000.0, 500.0, "Residential", "Single Family")])
     record = dict(_inputs(tmp_path), radius_ft=2000.0, simh=0.25, simmax=0.5,
-                  corridor=False, audit_pct=0, big_af=0)
-    seen = {}
-
-    def classify(dam, work, reach):
-        seen["sim"] = io.output_file(work, "7", "OUT")
-        return {"ok": True}
-
+                  corridor=False, audit_pct=0, big_af=0, structures=houses)
     work = tmp_path / "work"
     from osgeo import gdal
 
     def opens(path):
         return gdal.Open(path) is not None
 
-    results = run_chain(record, str(work), 1.0, default_steps(classify=classify), dem_ok=opens)
+    results = run_chain(record, str(work), 1.0, default_steps(), dem_ok=opens)
     assert list(results) == list(STEPS)
     assert all(r["core_version"] == __version__ for r in results.values())
     assert results["terrain"]["n"] == 1
@@ -408,13 +407,16 @@ def test_run_chain_with_the_built_in_steps(tmp_path):
         assert sim["sim_status"] == "ok", sim["sim_notes"]
     else:
         assert sim["sim_status"] == "triage"
-    assert seen["sim"] == str(work / "7_simulations.gpkg")
+    hz = _one(io.read_layer(str(work / "8_hazard.gpkg")), "DWR-9")
+    assert results["classify"]["n"] == 1 and (work / "8_impacted.gpkg").is_file()
+    assert hz["hz_class"] == "Low" and hz["n_bldg_wet"] == 0, hz["hz_reason"]
     manifest = json.loads((work / "chain-manifest.json").read_text())
     assert manifest["core_version"] == __version__
-    again = run_chain(record, str(work), 1.0, default_steps(classify=classify), dem_ok=opens)
+    again = run_chain(record, str(work), 1.0, default_steps(), dem_ok=opens)
     assert [again[name] for name in STEPS] == [{"skipped": True}] * len(STEPS)
 
 
-def test_default_steps_classify_is_the_one_injected_step():
-    with pytest.raises(ChainError, match="classify is not ported yet"):
-        default_steps()["classify"]({}, "work", 1.0)
+def test_default_steps_has_no_injected_step():
+    from damsuite_core.screening.steps import INJECTED_ONLY, classify
+    assert INJECTED_ONLY == ()
+    assert default_steps()["classify"] is classify.run

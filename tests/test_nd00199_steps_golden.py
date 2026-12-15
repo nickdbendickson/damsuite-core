@@ -11,6 +11,9 @@ GeoTIFF and run through the chain steps with the pinned hydrograph
   caps the half-width at the clip's half-width, so reach and wet cells are
   compared with the pins and the difference is reported, not pinned over.
 * flood: the built-in engine for a short simulated time on the stand-in.
+* classify: the ACER TM 11 charts on that flood with an empty structures
+  layer (the stand-in has no receptors): Low, confidence "review" because
+  the flood reaches the stand-in's edge.
 
 Pins in golden.json are not edited here. Numbers this port produces that
 golden.json does not pin are in tests/fixtures/nd00199/steps.json, a
@@ -116,7 +119,13 @@ def _run_triage_flood(tmp_path):
     trow = _one(io.read_layer(tri["out"]), "ND00199")
     sim = flood.run(record, str(work), 16.0)
     srow = _one(io.read_layer(sim["out"]), "ND00199")
-    return g, tri, trow, srow
+    # No structure data for the stand-in: an empty structures layer, so classify runs on roads-free,
+    # receptor-free terrain and the class rests on the flood alone.
+    _write_vectors(str(tmp_path / "structures.gpkg"), 5070, "point", [("OCC_CLS", "string")], [])
+    from damsuite_core.screening.steps import classify
+    hz = classify.run(dict(record, structures=str(tmp_path / "structures.gpkg")), str(work), 16.0)
+    hrow = _one(io.read_layer(hz["out"]), "ND00199")
+    return g, tri, trow, srow, hrow
 
 
 def _recorded():
@@ -146,7 +155,7 @@ def test_nd00199_triage_difference_from_the_pin_is_start_and_half_width():
 
 
 def test_nd00199_triage_and_flood_steps(tmp_path):
-    g, tri, trow, srow = _run_triage_flood(tmp_path)
+    g, tri, trow, srow, hrow = _run_triage_flood(tmp_path)
     gdal = _osgeo()[0]
     rec = _recorded()
     pin = g["computed"]["triage"]
@@ -164,3 +173,6 @@ def test_nd00199_triage_and_flood_steps(tmp_path):
         assert srow[key] == pytest.approx(f[key], rel=1e-9), key
     for key in ("max_depth_m", "max_vel_ms", "max_dv_m2s"):
         assert srow[key] == pytest.approx(f[key], rel=1e-3), key
+    h = rec["classify"]
+    assert (hrow["hz_class"], hrow["hz_conf"], hrow["n_bldg_wet"]) == (h["hz_class"], h["hz_conf"], h["n_bldg_wet"])
+    assert "terrain edge" in hrow["hz_notes"]
