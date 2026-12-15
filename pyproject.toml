@@ -9,14 +9,19 @@ dependencies = [
 
 [project.optional-dependencies]
 # storage.py needs scipy.ndimage for above/below-pool volume. Other science
-# modules are numpy-only. more_layers.py, offline.py and screening/steps
-# import osgeo when a GeoPackage or a DEM is opened or written. Shapely is
-# not imported yet.
+# modules are numpy-only. more_layers.py, offline.py, dem_download.py and
+# screening/steps import osgeo when a raster, DEM or GeoPackage is opened
+# or written. The dem_download module itself imports with GDAL missing.
+# Shapely is not imported yet.
 storage = ["scipy"]
 gdal = ["GDAL"]
 
 [tool.setuptools.packages.find]
 include = ["damsuite_core*"]
+
+[tool.setuptools.package-data]
+# nd_counties.py reads these from beside itself. They are the plugin's files.
+"damsuite_core.screening.science" = ["nd_counties.geojson", "nd_outline_5070.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -20,6 +20,9 @@ def test_every_file_matches_its_pinned_hash():
     for name, digest in src["files"].items():
         with open(os.path.join(DEST, name), "rb") as fh:
             assert hashlib.sha256(fh.read()).hexdigest() == digest, name
+    for name, digest in (src.get("data") or {}).items():
+        with open(os.path.join(DEST, name), "rb") as fh:
+            assert hashlib.sha256(fh.read()).hexdigest() == digest, name
 
 
 def test_no_unpinned_module():
@@ -46,4 +49,4 @@ def test_paths_name_files_that_live_outside_screening_core():
         assert not rel.startswith("DamSafety_Screening/core/"), rel
     for name in src["files"]:
         if name not in paths:
-            assert name.endswith(".py") or name.endswith(".geojson")
+            assert name.endswith((".py", ".geojson", ".json"))

@@ -21,10 +21,12 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEST = os.path.join(HERE, "damsuite_core", "screening", "science")
 PLUGIN_DIR = "DamSafety_Screening/core"
 FILES = ("gridutil", "breach_hydro", "breach_dir", "storage", "reservoir",
-         "domain", "hydrocond", "triage", "estimate",
-         "inventory", "dugouts", "errors", "proposed", "nd_counties")
+         "domain", "hydrocond", "triage", "estimate", "solver_io", "fv_engine",
+         "errors", "dem_zunit", "nd_counties", "proj_offline", "terrain",
+         "solve_gate", "warp_opts", "lidar_tnm",
+         "inventory", "dugouts", "proposed")
 # Non-Python bytes the modules above open from beside themselves.
-DATA = ("nd_counties.geojson",)
+DATA = ("nd_counties.geojson", "nd_outline_5070.json")
 # dest name -> path in the DWR_Plugins tree. Not under PLUGIN_DIR.
 OUTSIDE = {
     "structure_flags.py": "DamSafety_Core/damsuite/structure_flags.py",
@@ -74,7 +76,7 @@ def main(argv):
     with open(os.path.join(DEST, "SOURCE.json"), "w", encoding="utf-8") as fh:
         json.dump(src, fh, indent=2, sort_keys=True)
         fh.write("\n")
-    print("synced {} files from {}".format(len(files), commit[:10]))
+    print("synced {} files and {} data files from {}".format(len(files), len(extra), commit[:10]))
     return 0
 
 
