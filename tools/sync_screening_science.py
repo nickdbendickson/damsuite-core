@@ -16,7 +16,8 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEST = os.path.join(HERE, "damsuite_core", "screening", "science")
 PLUGIN_DIR = "DamSafety_Screening/core"
 FILES = ("gridutil", "breach_hydro", "breach_dir", "storage", "reservoir",
-         "domain", "hydrocond", "triage", "estimate")
+         "domain", "hydrocond", "triage", "estimate", "solver_io", "fv_engine",
+         "errors")
 
 
 def main(argv):
