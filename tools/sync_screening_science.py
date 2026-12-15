@@ -76,7 +76,7 @@ def main(argv):
     with open(os.path.join(DEST, "SOURCE.json"), "w", encoding="utf-8") as fh:
         json.dump(src, fh, indent=2, sort_keys=True)
         fh.write("\n")
-    print("synced {} files and {} data files from {}".format(len(files), len(extra), commit[:10]))
+    print("synced {} files ({} outside Screening core) from {}".format(len(files), len(paths), commit[:10]))
     return 0
 
 
