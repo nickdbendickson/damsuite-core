@@ -1,6 +1,7 @@
 """Screening science that imports no QGIS: grid helpers, breach direction and
-hydrograph, storage, reservoir, domain, hydro-conditioning, triage and the
-estimate step.
+hydrograph, storage, reservoir, domain, hydro-conditioning, triage, the
+estimate step, the LISFLOOD-FP deck writers (solver_io), the built-in
+shallow-water engine (fv_engine) and plain failure notes (errors).
 
 Every module here is a byte-identical copy of the same file in
 DWR_Plugins DamSafety_Screening/core at the commit named in SOURCE.json.
