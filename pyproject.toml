@@ -9,8 +9,9 @@ dependencies = [
 
 [project.optional-dependencies]
 # storage.py needs scipy.ndimage for above/below-pool volume. Other science
-# modules are numpy-only. more_layers.py and offline.py import osgeo when a
-# GeoPackage is opened or written. Shapely is not imported yet.
+# modules are numpy-only. more_layers.py, offline.py and screening/steps
+# import osgeo when a GeoPackage or a DEM is opened or written. Shapely is
+# not imported yet.
 storage = ["scipy"]
 gdal = ["GDAL"]
 
