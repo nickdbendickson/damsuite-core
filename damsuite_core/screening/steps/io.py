@@ -513,12 +513,45 @@ def write_layer(path, layer_name, srs_or_epsg, geom_kind, field_defs, rows):
     return path
 
 
+def _publish_all(temps):
+    """Move every finished file into place, or put the previous files back.
+
+    ``os.replace`` is atomic for one path. A later replace can still fail
+    after an earlier destination has the new file. Each previous file is
+    moved aside first and restored if any later replace fails, so a pair
+    does not end as new points beside old arrows.
+    """
+    published = []
+    try:
+        for tmp, path in temps:
+            backup = path + ".previous"
+            _discard(backup)
+            had_old = os.path.exists(path)
+            if had_old:
+                os.replace(path, backup)
+            try:
+                os.replace(tmp, path)
+            except Exception:
+                if had_old and os.path.exists(backup):
+                    os.replace(backup, path)
+                raise
+            published.append((path, backup if had_old else None))
+    except Exception:
+        for path, backup in reversed(published):
+            if backup and os.path.exists(backup):
+                os.replace(backup, path)
+        raise
+    for _path, backup in published:
+        if backup:
+            _discard(backup)
+
+
 def write_layers(specs):
     """Write every GeoPackage, then publish them together.
 
     ``specs`` is a list of the arguments ``write_layer`` takes. If one dataset
-    fails, none of the destinations is replaced. Breach points and flow arrows
-    are one result: a resume must not see the new points beside the old arrows.
+    fails, or a later publish fails, every destination is the previous file
+    again. Breach points and flow arrows are one result.
     """
     temps = []
     pending = None
@@ -532,8 +565,7 @@ def write_layers(specs):
             _write_dataset(tmp, layer_name, srs_or_epsg, geom_kind, field_defs, rows)
             temps.append((tmp, path))
             pending = None
-        for tmp, path in temps:
-            os.replace(tmp, path)
+        _publish_all(temps)
     except Exception:
         if pending:
             _discard(pending)

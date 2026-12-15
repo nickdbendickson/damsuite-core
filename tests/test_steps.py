@@ -265,6 +265,32 @@ def test_a_failed_rewrite_keeps_the_previous_geopackage(tmp_path):
     assert [feature["dam_id"] for feature in io.read_layer(path).features] == ["keep"]
     assert [feature["dam_id"] for feature in io.read_layer(arrows).features] == ["keep"]
 
+    real_replace = os.replace
+
+    def fail_the_second_publish(src, dst):
+        if os.path.basename(dst) == "4_flow_arrows.gpkg" and str(src).endswith(".writing"):
+            raise OSError("replace failed")
+        return real_replace(src, dst)
+
+    monkeypatch = pytest.MonkeyPatch()
+    monkeypatch.setattr(os, "replace", fail_the_second_publish)
+    try:
+        with pytest.raises(OSError, match="replace failed"):
+            io.write_layers([
+                (path, "dams", 4326, "point", [("dam_id", "string")], [
+                    (io.Geometry.point(1, 1), {"dam_id": "new"}),
+                ]),
+                (arrows, "flow_arrows", 5070, "line", [("dam_id", "string")], [
+                    (io.Geometry.line([(0, 0), (2, 0)]), {"dam_id": "new"}),
+                ]),
+            ])
+    finally:
+        monkeypatch.undo()
+    assert [feature["dam_id"] for feature in io.read_layer(path).features] == ["keep"]
+    assert [feature["dam_id"] for feature in io.read_layer(arrows).features] == ["keep"]
+    assert not os.path.exists(path + ".previous")
+    assert not os.path.exists(arrows + ".previous")
+
 
 def test_a_failed_storage_rerun_does_not_leave_its_curve(tmp_path):
     pytest.importorskip("scipy", reason="below-pool volume")
