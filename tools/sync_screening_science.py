@@ -16,9 +16,9 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEST = os.path.join(HERE, "damsuite_core", "screening", "science")
 PLUGIN_DIR = "DamSafety_Screening/core"
 FILES = ("gridutil", "breach_hydro", "breach_dir", "storage", "reservoir",
-         "domain", "hydrocond", "triage", "estimate",
-         "dem_zunit", "nd_counties", "proj_offline", "terrain", "solve_gate",
-         "warp_opts", "lidar_tnm")
+         "domain", "hydrocond", "triage", "estimate", "solver_io", "fv_engine",
+         "errors", "dem_zunit", "nd_counties", "proj_offline", "terrain",
+         "solve_gate", "warp_opts", "lidar_tnm")
 # Beside nd_counties.py. Not Python, so test_sci_source's module list ignores
 # them; their hashes are still recorded in SOURCE.json.
 DATA = ("nd_counties.geojson", "nd_outline_5070.json")
