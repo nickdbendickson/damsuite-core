@@ -178,6 +178,10 @@ def run(dam, work, reach):
                 extra["brch_conf"] = "none"
                 skipped += 1
                 raise _NoFlood()
+            # stor_method "none" is the failure this step's storage output writes.
+            # An older curve file must not be read as this run's stage-storage.
+            if str(cm.fval(feature, names, "stor_method") or "") == "none":
+                raise FileNotFoundError("no stage-storage curve (tool 3 failed for this dam)")
             curve_path = os.path.join(curves, "curve_{}.csv".format(dam_id))
             if not os.path.exists(curve_path):
                 raise FileNotFoundError("no stage-storage curve (tool 3 failed for this dam)")

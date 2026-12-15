@@ -240,8 +240,10 @@ def run(dam, work, reach):
             stats["line"], stats["by_id"], stats["fallback"], stats["none"], stats["low"], stats["mid"]))
     points_path = io.output_path(work, "4", "OUTP")
     arrows_path = io.output_path(work, "4", "OUTL")
-    io.write_layer(points_path, "breach_points", io.ALBERS, "point", PT_FIELDS, points)
-    io.write_layer(arrows_path, "flow_arrows", io.ALBERS, "line", ARROW_FIELDS, arrows)
+    io.write_layers([
+        (points_path, "breach_points", io.ALBERS, "point", PT_FIELDS, points),
+        (arrows_path, "flow_arrows", io.ALBERS, "line", ARROW_FIELDS, arrows),
+    ])
     return {
         "out_points": points_path, "out_lines": arrows_path, "n": len(points),
         "dam_ids": ids, "stats": stats, "log": log.lines,

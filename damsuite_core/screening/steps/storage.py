@@ -123,6 +123,17 @@ def _line_vertices(lines, by_id, dam_id, dam_albers, to_albers, line_srs, match_
     return [(point.x(), point.y()) for point in part], how
 
 
+def _replace_curve(path, curve):
+    """Replace a stage-storage CSV only after the new text is fully written."""
+    directory = os.path.dirname(path) or "."
+    tmp = path + ".writing"
+    with open(tmp, "w", encoding="utf-8") as handle:
+        handle.write("elev_m,storage_m3\n")
+        for elev, volume in curve:
+            handle.write("{:.3f},{:.1f}\n".format(elev, volume))
+    os.replace(tmp, path)
+
+
 def _optional_float(feature, names, key):
     if key not in names:
         return None
@@ -313,14 +324,20 @@ def run(dam, work, reach):
                 used, method, conf,
                 (inv / result.below_pool_m3) if inv and result.below_pool_m3 else None,
                 note, scale, cal_total, anchor, anchor_m]
-            with open(os.path.join(curves, "curve_{}.csv".format(dam_id)), "w", encoding="utf-8") as handle:
-                handle.write("elev_m,storage_m3\n")
-                for elev, volume in curve:
-                    handle.write("{:.3f},{:.1f}\n".format(elev, volume))
+            curve_path = os.path.join(curves, "curve_{}.csv".format(dam_id))
+            _replace_curve(curve_path, curve)
         else:
             values[start + 9] = "none"
             values[start + 10] = "none"
             values[start + 12] = note
+            # A failed rerun must not leave the previous curve for hydrograph to treat as current.
+            stale = os.path.join(curves, "curve_{}.csv".format(dam_id))
+            try:
+                os.remove(stale)
+            except FileNotFoundError:
+                pass
+            except OSError:
+                pass
         attrs = {}
         for (name, _kind), value in zip(out_defs, values):
             attrs[name] = value

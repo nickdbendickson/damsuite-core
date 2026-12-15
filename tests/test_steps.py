@@ -227,6 +227,74 @@ def test_hydrograph_refuses_a_missing_crs_before_writing(tmp_path):
     assert not (work / "5_dams_breach.gpkg").exists()
 
 
+def test_a_failed_rewrite_keeps_the_previous_geopackage(tmp_path):
+    """The last finished file stays until the new dataset is complete."""
+    _osgeo()
+    from damsuite_core.screening.steps import io
+
+    path = str(tmp_path / "1_dams.gpkg")
+    io.write_layer(path, "dams", 4326, "point", [("dam_id", "string")], [
+        (io.Geometry.point(-97.1, 46.9), {"dam_id": "keep"}),
+    ])
+
+    class _Boom(object):
+        def isNull(self):
+            raise RuntimeError("write failed")
+
+    with pytest.raises(RuntimeError, match="write failed"):
+        io.write_layer(path, "dams", 4326, "point", [("dam_id", "string")], [
+            (_Boom(), {"dam_id": "new"}),
+        ])
+    kept = io.read_layer(path)
+    assert [feature["dam_id"] for feature in kept.features] == ["keep"]
+    assert not os.path.exists(path + ".writing")
+
+    arrows = str(tmp_path / "4_flow_arrows.gpkg")
+    io.write_layer(arrows, "flow_arrows", 5070, "line", [("dam_id", "string")], [
+        (io.Geometry.line([(0, 0), (1, 0)]), {"dam_id": "keep"}),
+    ])
+    with pytest.raises(RuntimeError, match="write failed"):
+        io.write_layers([
+            (path, "dams", 4326, "point", [("dam_id", "string")], [
+                (io.Geometry.point(0, 0), {"dam_id": "new"}),
+            ]),
+            (arrows, "flow_arrows", 5070, "line", [("dam_id", "string")], [
+                (_Boom(), {"dam_id": "new"}),
+            ]),
+        ])
+    assert [feature["dam_id"] for feature in io.read_layer(path).features] == ["keep"]
+    assert [feature["dam_id"] for feature in io.read_layer(arrows).features] == ["keep"]
+
+
+def test_a_failed_storage_rerun_does_not_leave_its_curve(tmp_path):
+    pytest.importorskip("scipy", reason="below-pool volume")
+    from damsuite_core.screening.steps import hydrograph, io, storage
+
+    work = tmp_path / "work"
+    work.mkdir()
+    dams = str(work / "1_dams.gpkg")
+    _write_vectors(dams, 5070, "point", [
+        ("dam_id", "string"), ("height_m", "real"),
+    ], [("POINT (100 100)", {"dam_id": "DWR-4", "height_m": 8})])
+    water = str(tmp_path / "water.gpkg")
+    _write_vectors(water, 5070, "polygon", [("name", "string")], [(
+        "POLYGON ((90 110, 120 110, 120 140, 90 140, 90 110))", {"name": "pool"},
+    )])
+    curve = work / "3_stage_storage" / "curve_DWR-4.csv"
+    curve.parent.mkdir()
+    curve.write_text("elev_m,storage_m3\n0,0\n5,1000\n")
+    stored = storage.run({
+        "dams": dams, "waterbodies": water, "demdir": str(work / "missing-terrain"),
+    }, str(work), 8)
+    assert not curve.exists()
+    layer = io.read_layer(stored["out"])
+    assert layer.features[0]["stor_method"] == "none"
+    curve.write_text("elev_m,storage_m3\n0,0\n5,1000\n")
+    routed = hydrograph.run({"dams": stored["out"], "curves": str(curve.parent)}, str(work), 8)
+    assert routed["failed"] == 1 and routed["n"] == 0
+    assert not (work / "5_hydrographs" / "hydro_DWR-4_td.csv").exists()
+
+
 def test_unported_steps_raise_until_the_caller_passes_one():
     steps = default_steps()
     assert list(steps) == list(STEPS)

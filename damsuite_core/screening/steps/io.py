@@ -449,41 +449,98 @@ def _as_srs(srs_or_epsg):
     return _traditional(srs_or_epsg)
 
 
+def _discard(path):
+    for suffix in ("", "-wal", "-shm", "-journal"):
+        try:
+            os.remove(path + suffix)
+        except FileNotFoundError:
+            pass
+        except OSError:
+            pass
+
+
+def _write_dataset(tmp, layer_name, srs_or_epsg, geom_kind, field_defs, rows):
+    """Write a new GeoPackage at ``tmp``. The caller publishes it with os.replace."""
+    from osgeo import ogr
+
+    driver = ogr.GetDriverByName("GPKG")
+    dataset = driver.CreateDataSource(tmp)
+    try:
+        srs = _as_srs(srs_or_epsg)
+        wkb = ogr.wkbPoint if geom_kind == "point" else ogr.wkbLineString
+        layer = dataset.CreateLayer(layer_name, srs, wkb)
+        for name, kind in field_defs:
+            layer.CreateField(ogr.FieldDefn(name, _ogr_type(kind)))
+        defn = layer.GetLayerDefn()
+        for geom, attrs in rows:
+            feature = ogr.Feature(defn)
+            for i, (name, kind) in enumerate(field_defs):
+                value = _coerce(attrs.get(name), kind)
+                if value is None:
+                    feature.UnsetField(i)
+                else:
+                    feature.SetField(name, value)
+            if geom is not None and not geom.isNull() and not geom.isEmpty():
+                feature.SetGeometry(geom._g.Clone())
+            layer.CreateFeature(feature)
+            feature = None
+        layer = None
+    finally:
+        dataset = None
+
+
 def write_layer(path, layer_name, srs_or_epsg, geom_kind, field_defs, rows):
-    """Write one GeoPackage layer, replacing the file.
+    """Write one GeoPackage layer, replacing the file only when the new one is complete.
 
     rows is an iterable of (Geometry or None, {field: value}). Nulls stay null.
     geom_kind is "point" or "line". srs_or_epsg is an EPSG code or the layer's
     own spatial reference. None writes no CRS. It does not mean EPSG:4326.
-    """
-    from osgeo import ogr
 
-    os.makedirs(os.path.dirname(os.path.abspath(path)) or ".", exist_ok=True)
-    if os.path.exists(path):
-        os.remove(path)
-    driver = ogr.GetDriverByName("GPKG")
-    dataset = driver.CreateDataSource(path)
-    srs = _as_srs(srs_or_epsg)
-    wkb = ogr.wkbPoint if geom_kind == "point" else ogr.wkbLineString
-    layer = dataset.CreateLayer(layer_name, srs, wkb)
-    for name, kind in field_defs:
-        layer.CreateField(ogr.FieldDefn(name, _ogr_type(kind)))
-    defn = layer.GetLayerDefn()
-    for geom, attrs in rows:
-        feature = ogr.Feature(defn)
-        for i, (name, kind) in enumerate(field_defs):
-            value = _coerce(attrs.get(name), kind)
-            if value is None:
-                feature.UnsetField(i)
-            else:
-                feature.SetField(name, value)
-        if geom is not None and not geom.isNull() and not geom.isEmpty():
-            feature.SetGeometry(geom._g.Clone())
-        layer.CreateFeature(feature)
-        feature = None
-    layer = None
-    dataset = None
+    The previous file stays in place until the new dataset has been closed.
+    A failure while creating it leaves the last finished output for a resume
+    that still matches that output's inputs.
+    """
+    directory = os.path.dirname(os.path.abspath(path)) or "."
+    os.makedirs(directory, exist_ok=True)
+    tmp = os.path.join(directory, ".{}.writing".format(os.path.basename(path)))
+    _discard(tmp)
+    try:
+        _write_dataset(tmp, layer_name, srs_or_epsg, geom_kind, field_defs, rows)
+        os.replace(tmp, path)
+    except Exception:
+        _discard(tmp)
+        raise
     return path
+
+
+def write_layers(specs):
+    """Write every GeoPackage, then publish them together.
+
+    ``specs`` is a list of the arguments ``write_layer`` takes. If one dataset
+    fails, none of the destinations is replaced. Breach points and flow arrows
+    are one result: a resume must not see the new points beside the old arrows.
+    """
+    temps = []
+    pending = None
+    try:
+        for path, layer_name, srs_or_epsg, geom_kind, field_defs, rows in specs:
+            directory = os.path.dirname(os.path.abspath(path)) or "."
+            os.makedirs(directory, exist_ok=True)
+            tmp = os.path.join(directory, ".{}.writing".format(os.path.basename(path)))
+            pending = tmp
+            _discard(tmp)
+            _write_dataset(tmp, layer_name, srs_or_epsg, geom_kind, field_defs, rows)
+            temps.append((tmp, path))
+            pending = None
+        for tmp, path in temps:
+            os.replace(tmp, path)
+    except Exception:
+        if pending:
+            _discard(pending)
+        for tmp, _path in temps:
+            _discard(tmp)
+        raise
+    return [path for _tmp, path in temps]
 
 
 def layer_uri(dam, work, key, filenames, package_layer=None):
