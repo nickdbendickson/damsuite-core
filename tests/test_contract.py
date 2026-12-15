@@ -64,18 +64,22 @@ def test_qgis_coupled_names_the_unported_screening_files():
     )
 
 
-def test_hazard_only_structures_has_landed():
-    """Stage 1 is structures.py. Charts and the later stages have not started."""
+def test_hazard_structures_and_charts_have_landed():
+    """Stages 1 and 2 are structures.py and charts.py. Later stages have not started."""
     from damsuite_core.hazard import STAGES
 
     hazard_dir = PKG / "hazard"
     assert (hazard_dir / "structures.py").is_file()
     assert (hazard_dir / "subject.py").is_file()
+    assert (hazard_dir / "charts.py").is_file()
+    landed = {"structures", "charts"}
     for name in STAGES:
-        if name == "structures":
-            continue
-        assert not (hazard_dir / "{}.py".format(name)).exists()
-        assert not (hazard_dir / name).is_dir()
+        path = hazard_dir / "{}.py".format(name)
+        if name in landed:
+            assert path.is_file()
+        else:
+            assert not path.exists()
+            assert not (hazard_dir / name).is_dir()
 
 
 def test_chain_does_not_run_without_its_steps():
