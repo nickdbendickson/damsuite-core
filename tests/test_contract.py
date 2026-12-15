@@ -28,7 +28,7 @@ def test_no_qgis_import():
 
 def test_version_is_independent_of_the_plugins():
     import damsuite_core
-    assert damsuite_core.__version__ == "0.0.1"
+    assert damsuite_core.__version__ == "0.1.0"
 
 
 def test_pyproject_deps_match_landed_imports():
