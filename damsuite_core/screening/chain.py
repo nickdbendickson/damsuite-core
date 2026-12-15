@@ -9,6 +9,8 @@ import hashlib
 import json
 import os
 
+from damsuite_core import __version__ as CORE_VERSION
+
 STEPS = (
     "prepare",
     "terrain",
@@ -21,6 +23,8 @@ STEPS = (
 )
 
 MANIFEST = "chain-manifest.json"
+# The manifest key that records which damsuite-core wrote it. Not a step name.
+VERSION_KEY = "core_version"
 
 # Fresh rg on DWR_Plugins 7e7a1cc0d270059fed43919092762d06028b4fb9
 # (2026-12-15). DamSafety_Screening/core still has 52 Python files. `rg -i qgis`
@@ -58,7 +62,10 @@ def _dem_stamp(path):
 def _digest(dam, max_extent_mi, step):
     # The whole dam record is hashed: height, storage, breach method, Manning n
     # or z-unit can each move a result, so a change to any key reruns.
+    # The core version is hashed too: a newer core reruns every step rather
+    # than reuse outputs an older core wrote.
     payload = {
+        "core_version": CORE_VERSION,
         "dam": dam,
         "dem_stamp": _dem_stamp(dam.get("dem")),
         "max_extent_mi": max_extent_mi,
@@ -113,6 +120,10 @@ def run_chain(dam, work, max_extent_mi, steps, resume=True, dem_ok=None):
     reach, any changed key of the dam record, or a DEM file replaced at the
     same path reruns from that step on. Missing step functions are an
     error, not a skip.
+
+    The manifest records the core version under VERSION_KEY, and a step
+    result that is a dict gets the same "core_version" key, so a run shows
+    which damsuite-core produced it.
     """
     try:
         reach = float(max_extent_mi)
@@ -138,8 +149,12 @@ def run_chain(dam, work, max_extent_mi, steps, resume=True, dem_ok=None):
             results[name] = {"skipped": True}
             continue
         rerun = True
-        results[name] = steps[name](dam, work, reach)
+        result = steps[name](dam, work, reach)
+        if isinstance(result, dict):
+            result.setdefault("core_version", CORE_VERSION)
+        results[name] = result
         done[name] = digest
+        done[VERSION_KEY] = CORE_VERSION
         _write(path, done)
     return results
 
