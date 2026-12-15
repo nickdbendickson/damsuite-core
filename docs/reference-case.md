@@ -44,3 +44,19 @@ The stand-in chart has 6 points. That 6 is not a new baseline for either run. `f
 `FIND-3BCA9743` stays "High by structures" in the fixture, with no per-structure flags. Its structure layer is not in this repo, and this stage does not assign a class.
 
 Rules copied, not re-derived: a cell of 20 m or finer with NoData at the structure and a wet neighbour scores dry and is flagged `nodata_dry_review`; a cell coarser than 20 m takes the 3 by 3 peak (`nodata_neighbourhood`, depth 3 and velocity 4 from different cells). A finite 0 is left dry. Only an ND 911 point, or a structure an engineer has reviewed as habitable, is a chart point. FEMA parcel occupancy is not habitability evidence. A barn is not habitable. No ACER zone is assigned.
+
+## Hazard stage 2 golden
+
+`tests/test_nd00199_hazard_charts_golden.py` takes the stage 1 stand-in chart points and pins the ACER TM-11 zone each one gets. The rule is the plugin's `tm11_curves.zone` (REG_05.2026 Fig. 5.1 for a house, Fig. 5.2 for a mobile home): linear between the tabulated velocities, and a depth on a boundary takes the higher zone. The chart summary is the plugin's line, high / MEDIUM (judgment) / low. The PNG is not drawn.
+
+The stand-in is still the 5 by 5 receptor, not the Absaraka flood. On those 6 points the summary is 1 high, 5 MEDIUM (judgment), 0 low. The one high point is the mobile home at 3 ft and 1 ft/s. The five houses are judgment. That matches the plugin's `zone()` on the same depth and velocity. It is not either published class.
+
+| Run | Published | This stage |
+|---|---|---|
+| Mac Boann, 1 m cells | Significant, about 8–10 habitable structures wet | Not reproduced |
+| PC LISFLOOD-FP | High, LIJ 21.3, 124 habitable structures wet | Not reproduced |
+| `FIND-3BCA9743` | High by structures | No per-structure zones. The structure layer is still not in this repo |
+
+`findings.published_class.absorbed`, `findings.habitable_wet_count.absorbed` and `findings.second_dam_zones.absorbed` stay false. The stand-in summary is not a new baseline.
+
+What can move a result: the zone table, the straight line between tabulated velocities, the rule that a depth on a boundary takes the higher zone, and whether the point is a house or a mobile home. A zone can rise or fall. A difference is reported against today's chart. It is not absorbed.
