@@ -20,6 +20,9 @@ def test_every_file_matches_its_pinned_hash():
     for name, digest in src["files"].items():
         with open(os.path.join(DEST, name), "rb") as fh:
             assert hashlib.sha256(fh.read()).hexdigest() == digest, name
+    for name, digest in (src.get("data") or {}).items():
+        with open(os.path.join(DEST, name), "rb") as fh:
+            assert hashlib.sha256(fh.read()).hexdigest() == digest, name
 
 
 def test_no_unpinned_module():

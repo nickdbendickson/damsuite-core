@@ -1,0 +1,9 @@
+# Extends the default rules. The one extra allow is a false positive in a
+# byte-pinned file, so the line itself is not edited.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Pinned solve_gate.py names a CSV column key_q = discharge_m3s. That is a hydrograph field, not an API key."
+regexTarget = "line"
+regexes = ['''key_q = "discharge_m3s"''']
