@@ -17,13 +17,15 @@ next stage starts.
    result; the highest finding wins)
 5. network (landed: lifelines and dams in series; the subject self-match
    is not changed)
-6. eap
+6. eap (landed: notification list for structures and roads; no raster,
+   no spreadsheet)
 7. report
 """
 
 from damsuite_core.hazard.charts import (
     COLORS, HIGH, JUDGMENT, LOW, assign_zones, chart, counts, counts_text, zone,
 )
+from damsuite_core.hazard.eap import hhmm, notification_list, structure_priority
 from damsuite_core.hazard.nd_class import dam_class
 from damsuite_core.hazard.network import in_series, network_class, self_match_fixed
 from damsuite_core.hazard.roads import classify_rail, classify_road, overtopped
@@ -32,7 +34,7 @@ from damsuite_core.hazard.structures import (
 )
 from damsuite_core.hazard.subject import mark_subject, series_dams
 
-# Port order. Through ``network`` has landed. EAP and the report have not.
+# Port order. Through ``eap`` has landed. The report has not.
 STAGES = (
     "structures",
     "charts",
@@ -50,6 +52,7 @@ __all__ = [
     "classify_rail", "classify_road", "overtopped",
     "dam_class",
     "in_series", "network_class", "self_match_fixed",
+    "hhmm", "notification_list", "structure_priority",
     "COLORS", "HIGH", "JUDGMENT", "LOW",
     "assign_zones", "chart", "counts", "counts_text", "zone",
 ]
