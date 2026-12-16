@@ -10,7 +10,7 @@
 
 ## Settled
 
-- **Which Screening core files import qgis.** Checked 2026-12-14 on DWR_Plugins `105f509` (52 Python files in `DamSafety_Screening/core`). `rg -i qgis` names 36 files. Four import the qgis package: `more_layers.py` (`QgsVectorLayer`), `offline.py` (`QgsProject`, `QgsRasterLayer`, `QgsVectorLayer`), `runner.py` (`QgsMessageLog`), `dem_download.py` (`QgsSettings`, `QgsMessageLog`). `workflow.py` matches the word only. `more_layers`, `offline` and `runner` have QGIS-free copies in this package (`runner` uses Python logging and is not wired into `run_chain`). `dem_download` is still only in the plugin.
+- **Which Screening core files import qgis.** Checked 2026-12-14 on DWR_Plugins `105f509` (52 Python files in `DamSafety_Screening/core`). `rg -i qgis` names 36 files. Four import the qgis package: `more_layers.py` (`QgsVectorLayer`), `offline.py` (`QgsProject`, `QgsRasterLayer`, `QgsVectorLayer`), `runner.py` (`QgsMessageLog`), `dem_download.py` (`QgsSettings`, `QgsMessageLog`). `workflow.py` matches the word only. `more_layers`, `offline` and `runner` have QGIS-free copies in this package (`runner` uses Python logging; the flood chain step calls it). `dem_download` was ported later (PR #26).
 
 ## Cost
 

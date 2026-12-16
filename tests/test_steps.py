@@ -338,12 +338,16 @@ def test_a_failed_storage_rerun_does_not_leave_its_curve(tmp_path):
     assert not (work / "5_hydrographs" / "hydro_DWR-4_td.csv").exists()
 
 
-def test_unported_steps_raise_until_the_caller_passes_one():
+def test_every_step_is_built_in_and_a_keyword_replaces_one():
+    from damsuite_core.screening.steps import INJECTED_ONLY, _unported
     steps = default_steps()
     assert list(steps) == list(STEPS)
-    for name in ("terrain", "triage", "flood", "classify"):
-        with pytest.raises(ChainError, match=name + " is not ported yet; pass your own"):
-            steps[name]({"dam_id": "ND00199"}, "work", 8.0)
+    assert INJECTED_ONLY == ()
+    assert all(fn.__module__.startswith("damsuite_core.screening.steps.") for fn in steps.values())
+    mine = default_steps(classify=len)
+    assert mine["classify"] is len and mine["flood"] is steps["flood"]
+    with pytest.raises(ChainError, match="classify is not ported yet; pass your own"):
+        _unported("classify")({"dam_id": "ND00199"}, "work", 8.0)
     with pytest.raises(ChainError, match="unknown steps"):
         default_steps(not_a_step=lambda *args: None)
 
