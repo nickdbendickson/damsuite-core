@@ -420,3 +420,90 @@ def test_default_steps_has_no_injected_step():
     from damsuite_core.screening.steps import INJECTED_ONLY, classify
     assert INJECTED_ONLY == ()
     assert default_steps()["classify"] is classify.run
+
+
+# ------------------------------------------------------------------ larger clips from 3DEP
+def _fake_fetch(calls, fail=False):
+    import numpy as np
+
+    def fetch(ext, cell, out_dir, stem, log=None, cancel=None):
+        calls.append((tuple(ext), cell))
+        if fail:
+            raise OSError("3DEP unreachable (mocked)")
+        os.makedirs(out_dir, exist_ok=True)
+        path = os.path.join(out_dir, stem + "_t0.tif")
+        nx = int(round((ext[2] - ext[0]) / cell))
+        ny = int(round((ext[3] - ext[1]) / cell))
+        _write_dem(path, np.full((ny, nx), 250.0), (ext[0], cell, 0.0, ext[3], 0.0, -cell))
+        return [path]
+
+    return fetch
+
+
+def _small_clip(demdir, half=100.0, cell=3.0):
+    import numpy as np
+    os.makedirs(demdir, exist_ok=True)
+    n = int(round(2 * half / cell))
+    _write_dem(os.path.join(demdir, "dam_DWR-9.tif"), np.full((n, n), 100.0),
+               (DAM_X - half, cell, 0.0, DAM_Y + half, 0.0, -cell))
+
+
+def test_larger_clip_asks_3dep_at_the_runs_terrain_resolution(tmp_path):
+    """Nick, 2026-12-16: a larger clip downloads 3DEP at the run's terrain resolution (the
+    tool-2 clip's 3 m cell), then averages it onto the 10 m run grid."""
+    _osgeo()
+    from damsuite_core.screening.steps import gis
+    demdir = str(tmp_path / "2_terrain")
+    _small_clip(demdir, half=100.0, cell=3.0)
+    calls = []
+    loader = gis.TerrainLoader(demdir, "3dep", None, str(tmp_path), fetch=_fake_fetch(calls))
+    dem, gt = loader.load("DWR-9", (DAM_X, DAM_Y), 400.0, 10.0, condition=False, source_cell=3.0)
+    assert len(calls) == 1 and calls[0][1] == 3.0
+    assert gt[1] == pytest.approx(10.0)
+    assert dem.shape == (80, 80)
+    assert float(dem[40, 79]) == pytest.approx(250.0)      # outside the cached clip: 3DEP
+
+
+def test_larger_clip_falls_back_to_the_cached_clip_when_3dep_fails(tmp_path):
+    _osgeo()
+    import numpy as np
+    from damsuite_core.screening.steps import gis
+    demdir = str(tmp_path / "2_terrain")
+    _small_clip(demdir, half=100.0, cell=3.0)
+    calls, lines = [], []
+    loader = gis.TerrainLoader(demdir, "3dep", None, str(tmp_path), fetch=_fake_fetch(calls, fail=True))
+    dem, gt = loader.load("DWR-9", (DAM_X, DAM_Y), 400.0, 10.0, condition=False, source_cell=3.0,
+                          log=lines.append)
+    assert len(calls) == 1
+    assert any("using the cached clip" in ln for ln in lines)
+    assert float(dem[40, 40]) == pytest.approx(100.0)
+
+
+def test_larger_clip_without_a_cache_and_without_3dep_fails(tmp_path):
+    _osgeo()
+    from damsuite_core.screening.steps import gis
+    calls = []
+    loader = gis.TerrainLoader(str(tmp_path / "none"), "3dep", None, str(tmp_path), fetch=_fake_fetch(calls, fail=True))
+    with pytest.raises(OSError):
+        loader.load("DWR-9", (DAM_X, DAM_Y), 400.0, 10.0, condition=False)
+
+
+def test_flood_larger_clips_default_is_3dep_and_cache_stays_offline(tmp_path, monkeypatch):
+    """The flood step's default for larger clips is 3DEP (Nick, 2026-12-16); larger_clips =
+    'cache' keeps cached clips only and never asks."""
+    _osgeo()
+    from damsuite_core.screening.steps import flood, gis
+    seen = []
+    orig = gis.TerrainLoader.__init__
+
+    def spy(self, demdir, source="cache", *a, **k):
+        seen.append(source)
+        return orig(self, demdir, source, *a, **k)
+
+    monkeypatch.setattr(gis.TerrainLoader, "__init__", spy)
+    for name, record, want in (("a", {"larger_clips": "cache"}, "cache"), ("b", {}, "3dep")):
+        work = tmp_path / name
+        (work / "2_terrain").mkdir(parents=True)
+        _flood_inputs(tmp_path, work)
+        flood.run(dict({"simh": 0.25, "simmax": 0.5}, **record), str(work), 1.0)
+        assert seen[-1] == want, (name, seen)
