@@ -117,7 +117,8 @@ def _run_triage_flood(tmp_path):
               "simh": 1.0, "simmax": 1.0, "corridor_sim": False, "cascade": "off"}
     tri = triage.run(record, str(work), 16.0)
     trow = _one(io.read_layer(tri["out"]), "ND00199")
-    sim = flood.run(record, str(work), 16.0)
+    # The record was made with cached clips only, and CI has no network: keep that choice here.
+    sim = flood.run(dict(record, larger_clips="cache"), str(work), 16.0)
     srow = _one(io.read_layer(sim["out"]), "ND00199")
     # No structure data for the stand-in: an empty structures layer, so classify runs on roads-free,
     # receptor-free terrain and the class rests on the flood alone.
@@ -152,6 +153,30 @@ def test_nd00199_triage_difference_from_the_pin_is_start_and_half_width():
                                  (start, rec["half_width_m"], rec["reach_m"], rec["wet_cells"])):
         env = tg.screen(dem, gt, st, hy["qp_m3s"], hy["released_m3"], half_width_m=half, **kw)
         assert (env["reach_m"], int(env["mask"].sum())) == (reach, wet)
+
+
+# Nick accepted the triage difference on 2026-12-16 ("close enough"): on the ND00199 stand-in the
+# step gives reach 480 m and 962 wet cells against the golden.json pins 490 m and 972. The step
+# starts at the flood engine's breach toe (one 10 m cell lower than the pin's start) and caps the
+# half-width at the clip's half-width (360 m here, 1,500 m in the pin). Both stay within one cell
+# of reach and about 1 % of wet cells, so the test accepts up to these tolerances and no more.
+TRIAGE_REACH_TOL_M = 10.0          # one stand-in cell
+TRIAGE_WET_CELLS_TOL = 10          # 972 -> 962
+TRIAGE_WET_CELLS_TOL_FRAC = 0.011  # about 1 % of the pin
+
+
+def test_nd00199_triage_difference_is_within_the_accepted_tolerance(tmp_path):
+    """Nick, 2026-12-16: 480 m vs 490 m and 962 vs 972 are close enough. Accepted within the
+    tolerances above; a larger move still fails."""
+    g, tri, trow, srow, hrow = _run_triage_flood(tmp_path)
+    gdal = _osgeo()[0]
+    pin = g["computed"]["triage"]
+    assert abs(trow["tri_reach_m"] - pin["reach_m"]) <= TRIAGE_REACH_TOL_M
+    ds = gdal.Open(str(Path(tri["envelopes"]) / "ND00199_triage_depth.tif"))
+    wet = int((ds.GetRasterBand(1).ReadAsArray() > 0).sum())
+    ds = None
+    tol = max(TRIAGE_WET_CELLS_TOL, TRIAGE_WET_CELLS_TOL_FRAC * pin["wet_cells"])
+    assert abs(wet - pin["wet_cells"]) <= tol, (wet, pin["wet_cells"], tol)
 
 
 def test_nd00199_triage_and_flood_steps(tmp_path):
