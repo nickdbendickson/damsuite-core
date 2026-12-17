@@ -13,7 +13,8 @@ next stage starts.
 2. charts (landed: ACER TM-11 zone and summary; no PNG)
 3. roads (landed: overtopping threshold and the ND road and rail class;
    no line tracing)
-4. nd_class (REG_05.2026 5.2 / 5.3)
+4. nd_class (landed: the dam class is the pinned ``nd_hazard.classify``
+   result; the highest finding wins)
 5. network, lifelines, dams in series
 6. eap
 7. report
@@ -22,14 +23,15 @@ next stage starts.
 from damsuite_core.hazard.charts import (
     COLORS, HIGH, JUDGMENT, LOW, assign_zones, chart, counts, counts_text, zone,
 )
+from damsuite_core.hazard.nd_class import dam_class
 from damsuite_core.hazard.roads import classify_rail, classify_road, overtopped
 from damsuite_core.hazard.structures import (
     evaluate_structures, habitable_only, interpret, make_structure, structure_flags,
 )
 from damsuite_core.hazard.subject import mark_subject, series_dams
 
-# Port order. ``structures``, ``charts`` and ``roads`` have landed. The
-# names after them have not.
+# Port order. ``structures``, ``charts``, ``roads`` and ``nd_class`` have
+# landed. The names after them have not.
 STAGES = (
     "structures",
     "charts",
@@ -45,6 +47,7 @@ __all__ = [
     "evaluate_structures", "habitable_only", "interpret", "make_structure",
     "structure_flags",
     "classify_rail", "classify_road", "overtopped",
+    "dam_class",
     "COLORS", "HIGH", "JUDGMENT", "LOW",
     "assign_zones", "chart", "counts", "counts_text", "zone",
 ]
