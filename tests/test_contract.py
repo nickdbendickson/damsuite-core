@@ -63,7 +63,7 @@ def test_qgis_coupled_names_the_unported_screening_files():
 
 
 def test_hazard_structures_and_charts_have_landed():
-    """Stages 1 to 6 have landed. The report has not."""
+    """All seven hazard stage modules have landed. The map book has not."""
     from damsuite_core.hazard import STAGES
 
     hazard_dir = PKG / "hazard"
@@ -74,7 +74,8 @@ def test_hazard_structures_and_charts_have_landed():
     assert (hazard_dir / "nd_class.py").is_file()
     assert (hazard_dir / "network.py").is_file()
     assert (hazard_dir / "eap.py").is_file()
-    landed = {"structures", "charts", "roads", "nd_class", "network", "eap"}
+    assert (hazard_dir / "report.py").is_file()
+    landed = {"structures", "charts", "roads", "nd_class", "network", "eap", "report"}
     for name in STAGES:
         path = hazard_dir / "{}.py".format(name)
         if name in landed:
