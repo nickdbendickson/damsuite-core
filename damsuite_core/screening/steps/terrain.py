@@ -35,6 +35,8 @@ supplies its own download.
 """
 import json
 import os
+import shutil
+import tempfile
 
 import numpy as np
 
@@ -329,10 +331,7 @@ def run(dam, work, reach, fetch=None):
     dam is reused. ``reach`` is not the clip half-width (the tool's 5,000 ft
     default unless the dam dict sets radius_ft).
     """
-    from osgeo import gdal
-
     from damsuite_core.screening.chain import ChainError
-    from damsuite_core.screening.science import gdalsafe as GS
 
     del reach
     dam = dam or {}
@@ -357,12 +356,33 @@ def run(dam, work, reach, fetch=None):
     out = dam.get("demdir") or io.output_path(work, "2", "OUT")
     os.makedirs(out, exist_ok=True)
 
+    # The mosaic VRT (and the _tiles/ folder of per-tile VRTs behind a feet or mixed-CRS
+    # mosaic) is built in a scratch folder of its own, never in the clip folder: step 7 lists
+    # every raster under 2_terrain as its terrain tiles, and a VRT in the DEM's own CRS beside
+    # the EPSG:5070 clips failed its "One CRS" preflight gate. The scratch folder goes when the
+    # step ends; the log names the tiles that went into the mosaic.
+    scratch = tempfile.mkdtemp(prefix="damsuite_terrain_") if use_local else None
+    try:
+        return _clip_all(dam, dams_uri, tiles, single, use_local, download, fetch, radius, cell, out,
+                         scratch, log)
+    finally:
+        if scratch:
+            shutil.rmtree(scratch, ignore_errors=True)
+
+
+def _clip_all(dam, dams_uri, tiles, single, use_local, download, fetch, radius, cell, out, scratch, log):
+    """Clip every dam from the local mosaic (built in ``scratch``) or from 3DEP. terrain.run's body."""
+    from osgeo import gdal
+
+    from damsuite_core.screening.chain import ChainError
+    from damsuite_core.screening.science import gdalsafe as GS
+
     vrt = None
     z_scale = 1.0
     if use_local:
         if tiles:
             log.pushInfo("Building a mosaic of {} tile(s).".format(len(tiles)))
-            vrt = os.path.join(out, "_local_mosaic.vrt")
+            vrt = os.path.join(scratch, "_local_mosaic.vrt")
             try:
                 local_mosaic(tiles, vrt, log.pushInfo)
             except RuntimeError as exc:
@@ -373,7 +393,7 @@ def run(dam, work, reach, fetch=None):
             # One raster is a one-tile mosaic: a feet-tagged DEM is converted to metres and
             # an untagged one gets the same warning as a tile in a folder, instead of being
             # clipped as it is and labelled metres (#47).
-            vrt = os.path.join(out, "_local_single.vrt")
+            vrt = os.path.join(scratch, "_local_single.vrt")
             try:
                 z_scale = dem_z_scale(single)[0]
                 local_mosaic([single], vrt, log.pushInfo)

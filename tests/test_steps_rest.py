@@ -551,6 +551,60 @@ def test_terrain_single_feet_dem_is_converted_to_metres(tmp_path):
     assert "z_scale" not in json.loads((work2 / "2_terrain" / "dam_DWR-9.source.json").read_text())
 
 
+@pytest.mark.parametrize("given", ["file", "folder"])
+def test_terrain_mosaic_vrt_stays_out_of_the_clip_folder_so_the_flood_gate_passes(tmp_path, monkeypatch, given):
+    """A DEM in UTM 14N (feet) is clipped to EPSG:5070 and flood.run's "One CRS" gate passes.
+
+    The mosaic VRT behind a single file or a folder of tiles is in the DEM's own
+    CRS; step 7 lists every raster under 2_terrain as its terrain, so that VRT must
+    not be written there (review of #47; the folder path had the same exposure).
+    """
+    gdal, _ogr, osr = _osgeo()
+    import tempfile
+    from damsuite_core.screening.steps import flood, terrain
+    (tmp_path / "tmp").mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "tmp"))
+    e0, n0 = 300000.0, 5200000.0
+    dem, gt = _valley()
+    folder = tmp_path / "dem"
+    path = str(folder / "valley_utm.tif")
+    _write_dem(path, dem, (e0 + gt[0], gt[1], 0.0, n0 + gt[3], 0.0, gt[5]), epsg=26914)
+    ds = gdal.Open(path, gdal.GA_Update)
+    ds.GetRasterBand(1).SetUnitType("ft")
+    ds = None
+    src = osr.SpatialReference()
+    src.ImportFromEPSG(26914)
+    src.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
+    dst = osr.SpatialReference()
+    dst.ImportFromEPSG(5070)
+    dst.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
+    ct = osr.CoordinateTransformation(src, dst)
+    x, y, _z = ct.TransformPoint(e0 + DAM_X, n0 + DAM_Y)
+    bx, by, _z = ct.TransformPoint(e0 + DAM_X, n0 + DAM_Y - 20.0)
+    work = tmp_path / "work"
+    work.mkdir()
+    _dams_layer(str(work / "1_dams.gpkg"), x=x, y=y)
+    record = {"dem": path if given == "file" else str(folder), "radius_ft": 1000.0}
+    out = terrain.run(record, str(work), 20)
+    assert out["n"] == 1 and out["failed"] == 0
+    assert any("tagged in feet" in line for line in out["log"])
+    csv = str(work / "hydro.csv")
+    _hydrograph_csv(csv)
+    _write_vectors(str(work / "6_triage.gpkg"), 5070, "point", [
+        ("dam_id", "string"), ("td_csv", "string"), ("td_vw_m3", "real"), ("td_hb_m", "real"),
+        ("td_bb_m", "real"), ("tri_result", "string"),
+    ], [("POINT ({} {})".format(x, y), {"dam_id": "DWR-9", "td_csv": csv, "td_vw_m3": 3000.0, "td_hb_m": 3.0,
+                                         "td_bb_m": 5.0, "tri_result": "needs 2D"})])
+    _write_vectors(str(work / "4_breach_points.gpkg"), 5070, "point", [
+        ("dam_id", "string"), ("flow_az", "real"),
+    ], [("POINT ({} {})".format(bx, by), {"dam_id": "DWR-9", "flow_az": 180.0})])
+    result = flood.run({"simh": 0.25, "simmax": 0.5, "larger_clips": "cache"}, str(work), 1.0)
+    assert result["counts"] == {"ok": 1}
+    assert any(line == "OK One CRS: EPSG:5070" for line in result["log"])
+    assert sorted(os.listdir(work / "2_terrain")) == ["dam_DWR-9.source.json", "dam_DWR-9.tif"]
+    assert os.listdir(tmp_path / "tmp") == []          # the scratch folder is gone with the step
+
+
 def test_flood_reruns_when_the_hydrograph_or_an_option_changes(tmp_path):
     """Cached rasters are reused only while the inputs they were made from match (#48)."""
     _osgeo()
