@@ -550,3 +550,36 @@ def test_terrain_single_feet_dem_is_converted_to_metres(tmp_path):
     assert array2[30, 30] == pytest.approx(1000.0, abs=0.01)
     assert "z_scale" not in json.loads((work2 / "2_terrain" / "dam_DWR-9.source.json").read_text())
 
+
+def test_flood_reruns_when_the_hydrograph_or_an_option_changes(tmp_path):
+    """Cached rasters are reused only while the inputs they were made from match (#48)."""
+    _osgeo()
+    from damsuite_core.screening.steps import flood, io
+    work = tmp_path / "work"
+    (work / "2_terrain").mkdir(parents=True)
+    _flood_inputs(tmp_path, work)
+    record = {"simh": 0.25, "simmax": 0.5}
+    first = flood.run(record, str(work), 1.0)
+    assert first["counts"] == {"ok": 1}, first["log"][-5:]
+    depth1 = _one(io.read_layer(first["out"]), "DWR-9")["max_depth_m"]
+    meta_path = work / "7_simulations" / "DWR-9_td_sim.json"
+    meta = json.loads(meta_path.read_text())
+    assert len(meta["inputs"]) == 64
+    # step 5 rewrote the hydrograph with a bigger peak: the flood is simulated again
+    _hydrograph_csv(str(work / "hydro.csv"), peak=16.0)
+    second = flood.run(record, str(work), 1.0)
+    assert second["counts"] == {"ok": 1}, second["log"][-5:]
+    assert any("made from other inputs" in line for line in second["log"])
+    depth2 = _one(io.read_layer(second["out"]), "DWR-9")["max_depth_m"]
+    assert depth2 > depth1
+    assert json.loads(meta_path.read_text())["inputs"] != meta["inputs"]
+    # unchanged inputs: cached; a changed option: simulated again
+    assert flood.run(record, str(work), 1.0)["counts"] == {"cached": 1}
+    assert flood.run(dict(record, manning_n=0.08), str(work), 1.0)["counts"] == {"ok": 1}
+    # rasters from a run that recorded no inputs (an older core, the plugin) are reused, and say so
+    legacy = json.loads(meta_path.read_text())
+    del legacy["inputs"]
+    meta_path.write_text(json.dumps(legacy))
+    old = flood.run(record, str(work), 1.0)
+    assert old["counts"] == {"cached": 1}
+    assert "did not record its inputs" in _one(io.read_layer(old["out"]), "DWR-9")["sim_notes"]
