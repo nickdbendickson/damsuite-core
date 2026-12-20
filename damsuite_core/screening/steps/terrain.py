@@ -270,15 +270,24 @@ def _stamp(path):
     return [os.path.abspath(path), st.st_size, st.st_mtime_ns]
 
 
-def source_key(tiles, single, use_local, radius, cell):
-    """What a clip was cut from: the DEM file(s) with size and mtime, the half-width and the cell."""
+def source_key(tiles, single, use_local, radius, cell, z_scale=1.0):
+    """What a clip was cut from: the DEM file(s) with size and mtime, the half-width and the cell.
+
+    ``z_scale`` (metres per elevation unit of a single DEM) is part of the key
+    only when it is not 1, so a clip cut from a feet DEM before the single-file
+    path converted to metres (no "z_scale" in its sidecar) is cut again, while
+    every metre clip keeps its key.
+    """
     if not use_local:
         src = "3dep"
     elif tiles:
         src = [_stamp(t) for t in sorted(tiles)]
     else:
         src = _stamp(single)
-    return {"source": src, "radius_m": round(float(radius), 3), "cell_m": round(float(cell), 3)}
+    key = {"source": src, "radius_m": round(float(radius), 3), "cell_m": round(float(cell), 3)}
+    if z_scale != 1.0:
+        key["z_scale"] = round(float(z_scale), 9)
+    return key
 
 
 def _key_path(dst):
@@ -349,6 +358,7 @@ def run(dam, work, reach, fetch=None):
     os.makedirs(out, exist_ok=True)
 
     vrt = None
+    z_scale = 1.0
     if use_local:
         if tiles:
             log.pushInfo("Building a mosaic of {} tile(s).".format(len(tiles)))
@@ -358,11 +368,19 @@ def run(dam, work, reach, fetch=None):
             except RuntimeError as exc:
                 raise ChainError(str(exc))
         else:
-            vrt = single
-            if not os.path.exists(vrt):
-                raise ChainError("DEM not found: {}".format(vrt))
+            if not os.path.exists(single):
+                raise ChainError("DEM not found: {}".format(single))
+            # One raster is a one-tile mosaic: a feet-tagged DEM is converted to metres and
+            # an untagged one gets the same warning as a tile in a folder, instead of being
+            # clipped as it is and labelled metres (#47).
+            vrt = os.path.join(out, "_local_single.vrt")
+            try:
+                z_scale = dem_z_scale(single)[0]
+                local_mosaic([single], vrt, log.pushInfo)
+            except RuntimeError as exc:
+                raise ChainError(str(exc))
 
-    key = source_key(tiles, single, use_local, radius, cell)
+    key = source_key(tiles, single, use_local, radius, cell, z_scale=z_scale)
     dams = io.read_layer(dams_uri)
     names = dams.fields().names()
     ct = io.transformer(dams.srs, io.ALBERS)

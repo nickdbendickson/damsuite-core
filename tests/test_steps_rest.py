@@ -507,3 +507,46 @@ def test_flood_larger_clips_default_is_3dep_and_cache_stays_offline(tmp_path, mo
         _flood_inputs(tmp_path, work)
         flood.run(dict({"simh": 0.25, "simmax": 0.5}, **record), str(work), 1.0)
         assert seen[-1] == want, (name, seen)
+
+
+def test_terrain_single_feet_dem_is_converted_to_metres(tmp_path):
+    """A one-file dem tagged in feet is converted like a tile in a folder (#47)."""
+    gdal, _ogr, _osr = _osgeo()
+    import numpy as np
+    from damsuite_core.screening.steps import common as cm
+    from damsuite_core.screening.steps import terrain
+    path = str(tmp_path / "feet.tif")
+    _write_dem(path, np.full((100, 100), 1000.0), (100.0, 10.0, 0.0, 2500.0, 0.0, -10.0))
+    ds = gdal.Open(path, gdal.GA_Update)
+    ds.GetRasterBand(1).SetUnitType("ft")
+    ds = None
+    work = tmp_path / "work"
+    work.mkdir()
+    _dams_layer(str(work / "1_dams.gpkg"), x=600.0, y=2000.0)
+    record = {"dem": path, "radius_ft": 1000.0}
+    out = terrain.run(record, str(work), 20)
+    assert out["n"] == 1
+    assert any("tagged in feet" in line for line in out["log"])
+    clip = work / "2_terrain" / "dam_DWR-9.tif"
+    array, _gt = cm.read_dem(str(clip))
+    assert array[30, 30] == pytest.approx(304.8, abs=0.01)
+    assert terrain.run(record, str(work), 20)["skipped"] == 1
+    # a clip cut from this DEM before the single-file path converted (no z_scale in its sidecar) is cut again
+    sidecar = work / "2_terrain" / "dam_DWR-9.source.json"
+    key = json.loads(sidecar.read_text())
+    assert key["z_scale"] == pytest.approx(0.3048)
+    del key["z_scale"]
+    sidecar.write_text(json.dumps(key))
+    assert terrain.run(record, str(work), 20)["skipped"] == 0
+    # an untagged single file is assumed metres, with the folder path's warning
+    plain = str(tmp_path / "plain.tif")
+    _write_dem(plain, np.full((100, 100), 1000.0), (100.0, 10.0, 0.0, 2500.0, 0.0, -10.0))
+    work2 = tmp_path / "work2"
+    work2.mkdir()
+    _dams_layer(str(work2 / "1_dams.gpkg"), x=600.0, y=2000.0)
+    out2 = terrain.run({"dem": plain, "radius_ft": 1000.0}, str(work2), 20)
+    assert any("no elevation unit tag" in line for line in out2["log"])
+    array2, _gt2 = cm.read_dem(str(work2 / "2_terrain" / "dam_DWR-9.tif"))
+    assert array2[30, 30] == pytest.approx(1000.0, abs=0.01)
+    assert "z_scale" not in json.loads((work2 / "2_terrain" / "dam_DWR-9.source.json").read_text())
+
