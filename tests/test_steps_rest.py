@@ -507,3 +507,133 @@ def test_flood_larger_clips_default_is_3dep_and_cache_stays_offline(tmp_path, mo
         _flood_inputs(tmp_path, work)
         flood.run(dict({"simh": 0.25, "simmax": 0.5}, **record), str(work), 1.0)
         assert seen[-1] == want, (name, seen)
+
+
+def test_terrain_single_feet_dem_is_converted_to_metres(tmp_path):
+    """A one-file dem tagged in feet is converted like a tile in a folder (#47)."""
+    gdal, _ogr, _osr = _osgeo()
+    import numpy as np
+    from damsuite_core.screening.steps import common as cm
+    from damsuite_core.screening.steps import terrain
+    path = str(tmp_path / "feet.tif")
+    _write_dem(path, np.full((100, 100), 1000.0), (100.0, 10.0, 0.0, 2500.0, 0.0, -10.0))
+    ds = gdal.Open(path, gdal.GA_Update)
+    ds.GetRasterBand(1).SetUnitType("ft")
+    ds = None
+    work = tmp_path / "work"
+    work.mkdir()
+    _dams_layer(str(work / "1_dams.gpkg"), x=600.0, y=2000.0)
+    record = {"dem": path, "radius_ft": 1000.0}
+    out = terrain.run(record, str(work), 20)
+    assert out["n"] == 1
+    assert any("tagged in feet" in line for line in out["log"])
+    clip = work / "2_terrain" / "dam_DWR-9.tif"
+    array, _gt = cm.read_dem(str(clip))
+    assert array[30, 30] == pytest.approx(304.8, abs=0.01)
+    assert terrain.run(record, str(work), 20)["skipped"] == 1
+    # a clip cut from this DEM before the single-file path converted (no z_scale in its sidecar) is cut again
+    sidecar = work / "2_terrain" / "dam_DWR-9.source.json"
+    key = json.loads(sidecar.read_text())
+    assert key["z_scale"] == pytest.approx(0.3048)
+    del key["z_scale"]
+    sidecar.write_text(json.dumps(key))
+    assert terrain.run(record, str(work), 20)["skipped"] == 0
+    # an untagged single file is assumed metres, with the folder path's warning
+    plain = str(tmp_path / "plain.tif")
+    _write_dem(plain, np.full((100, 100), 1000.0), (100.0, 10.0, 0.0, 2500.0, 0.0, -10.0))
+    work2 = tmp_path / "work2"
+    work2.mkdir()
+    _dams_layer(str(work2 / "1_dams.gpkg"), x=600.0, y=2000.0)
+    out2 = terrain.run({"dem": plain, "radius_ft": 1000.0}, str(work2), 20)
+    assert any("no elevation unit tag" in line for line in out2["log"])
+    array2, _gt2 = cm.read_dem(str(work2 / "2_terrain" / "dam_DWR-9.tif"))
+    assert array2[30, 30] == pytest.approx(1000.0, abs=0.01)
+    assert "z_scale" not in json.loads((work2 / "2_terrain" / "dam_DWR-9.source.json").read_text())
+
+
+@pytest.mark.parametrize("given", ["file", "folder"])
+def test_terrain_mosaic_vrt_stays_out_of_the_clip_folder_so_the_flood_gate_passes(tmp_path, monkeypatch, given):
+    """A DEM in UTM 14N (feet) is clipped to EPSG:5070 and flood.run's "One CRS" gate passes.
+
+    The mosaic VRT behind a single file or a folder of tiles is in the DEM's own
+    CRS; step 7 lists every raster under 2_terrain as its terrain, so that VRT must
+    not be written there (review of #47; the folder path had the same exposure).
+    """
+    gdal, _ogr, osr = _osgeo()
+    import tempfile
+    from damsuite_core.screening.steps import flood, terrain
+    (tmp_path / "tmp").mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "tmp"))
+    e0, n0 = 300000.0, 5200000.0
+    dem, gt = _valley()
+    folder = tmp_path / "dem"
+    path = str(folder / "valley_utm.tif")
+    _write_dem(path, dem, (e0 + gt[0], gt[1], 0.0, n0 + gt[3], 0.0, gt[5]), epsg=26914)
+    ds = gdal.Open(path, gdal.GA_Update)
+    ds.GetRasterBand(1).SetUnitType("ft")
+    ds = None
+    src = osr.SpatialReference()
+    src.ImportFromEPSG(26914)
+    src.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
+    dst = osr.SpatialReference()
+    dst.ImportFromEPSG(5070)
+    dst.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
+    ct = osr.CoordinateTransformation(src, dst)
+    x, y, _z = ct.TransformPoint(e0 + DAM_X, n0 + DAM_Y)
+    bx, by, _z = ct.TransformPoint(e0 + DAM_X, n0 + DAM_Y - 20.0)
+    work = tmp_path / "work"
+    work.mkdir()
+    _dams_layer(str(work / "1_dams.gpkg"), x=x, y=y)
+    record = {"dem": path if given == "file" else str(folder), "radius_ft": 1000.0}
+    out = terrain.run(record, str(work), 20)
+    assert out["n"] == 1 and out["failed"] == 0
+    assert any("tagged in feet" in line for line in out["log"])
+    csv = str(work / "hydro.csv")
+    _hydrograph_csv(csv)
+    _write_vectors(str(work / "6_triage.gpkg"), 5070, "point", [
+        ("dam_id", "string"), ("td_csv", "string"), ("td_vw_m3", "real"), ("td_hb_m", "real"),
+        ("td_bb_m", "real"), ("tri_result", "string"),
+    ], [("POINT ({} {})".format(x, y), {"dam_id": "DWR-9", "td_csv": csv, "td_vw_m3": 3000.0, "td_hb_m": 3.0,
+                                         "td_bb_m": 5.0, "tri_result": "needs 2D"})])
+    _write_vectors(str(work / "4_breach_points.gpkg"), 5070, "point", [
+        ("dam_id", "string"), ("flow_az", "real"),
+    ], [("POINT ({} {})".format(bx, by), {"dam_id": "DWR-9", "flow_az": 180.0})])
+    result = flood.run({"simh": 0.25, "simmax": 0.5, "larger_clips": "cache"}, str(work), 1.0)
+    assert result["counts"] == {"ok": 1}
+    assert any(line == "OK One CRS: EPSG:5070" for line in result["log"])
+    assert sorted(os.listdir(work / "2_terrain")) == ["dam_DWR-9.source.json", "dam_DWR-9.tif"]
+    assert os.listdir(tmp_path / "tmp") == []          # the scratch folder is gone with the step
+
+
+def test_flood_reruns_when_the_hydrograph_or_an_option_changes(tmp_path):
+    """Cached rasters are reused only while the inputs they were made from match (#48)."""
+    _osgeo()
+    from damsuite_core.screening.steps import flood, io
+    work = tmp_path / "work"
+    (work / "2_terrain").mkdir(parents=True)
+    _flood_inputs(tmp_path, work)
+    record = {"simh": 0.25, "simmax": 0.5}
+    first = flood.run(record, str(work), 1.0)
+    assert first["counts"] == {"ok": 1}, first["log"][-5:]
+    depth1 = _one(io.read_layer(first["out"]), "DWR-9")["max_depth_m"]
+    meta_path = work / "7_simulations" / "DWR-9_td_sim.json"
+    meta = json.loads(meta_path.read_text())
+    assert len(meta["inputs"]) == 64
+    # step 5 rewrote the hydrograph with a bigger peak: the flood is simulated again
+    _hydrograph_csv(str(work / "hydro.csv"), peak=16.0)
+    second = flood.run(record, str(work), 1.0)
+    assert second["counts"] == {"ok": 1}, second["log"][-5:]
+    assert any("made from other inputs" in line for line in second["log"])
+    depth2 = _one(io.read_layer(second["out"]), "DWR-9")["max_depth_m"]
+    assert depth2 > depth1
+    assert json.loads(meta_path.read_text())["inputs"] != meta["inputs"]
+    # unchanged inputs: cached; a changed option: simulated again
+    assert flood.run(record, str(work), 1.0)["counts"] == {"cached": 1}
+    assert flood.run(dict(record, manning_n=0.08), str(work), 1.0)["counts"] == {"ok": 1}
+    # rasters from a run that recorded no inputs (an older core, the plugin) are reused, and say so
+    legacy = json.loads(meta_path.read_text())
+    del legacy["inputs"]
+    meta_path.write_text(json.dumps(legacy))
+    old = flood.run(record, str(work), 1.0)
+    assert old["counts"] == {"cached": 1}
+    assert "did not record its inputs" in _one(io.read_layer(old["out"]), "DWR-9")["sim_notes"]

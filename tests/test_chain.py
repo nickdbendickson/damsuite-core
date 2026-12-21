@@ -116,3 +116,43 @@ def test_no_qgis_name_in_the_package():
                 text = open(os.path.join(dirpath, name), encoding="utf-8").read()
                 assert "import qgis" not in text
                 assert "from qgis" not in text
+
+
+def test_resume_reruns_a_step_whose_output_was_deleted(tmp_path):
+    """Deleting a step's output ("delete it to have it made again") reruns it and the later steps (#49)."""
+    log = []
+    steps = _steps(log)
+    work = tmp_path / "work"
+
+    def terrain(dam, work_, reach):
+        log.append(("terrain", reach))
+        folder = os.path.join(work_, "2_terrain")
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "dam_ND00199.tif"), "wb") as fh:
+            fh.write(b"clip")
+        return {"out": folder, "n": 1}
+
+    steps["terrain"] = terrain
+    dam = {"dam_id": "ND00199", "dem": "/data/dem.tif"}
+    run_chain(dam, str(work), 8, steps)
+    log.clear()
+    run_chain(dam, str(work), 8, steps)
+    assert log == []
+    os.remove(work / "2_terrain" / "dam_ND00199.tif")
+    results = run_chain(dam, str(work), 8, steps)
+    assert [name for name, _ in log] == list(STEPS)[1:]
+    assert results["prepare"] == {"skipped": True} and results["terrain"]["n"] == 1
+    assert (work / "2_terrain" / "dam_ND00199.tif").exists()
+    log.clear()
+    assert all(v == {"skipped": True} for v in run_chain(dam, str(work), 8, steps).values())
+    assert log == []
+    # a manifest from a core that recorded no outputs still skips on the digest alone
+    import json
+    manifest_path = work / "chain-manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    assert manifest["outputs"]["terrain"] == [os.path.join("2_terrain", "dam_ND00199.tif")]
+    del manifest["outputs"]
+    manifest_path.write_text(json.dumps(manifest))
+    os.remove(work / "2_terrain" / "dam_ND00199.tif")
+    run_chain(dam, str(work), 8, steps)
+    assert log == []

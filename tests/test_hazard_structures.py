@@ -316,3 +316,21 @@ def test_no_qgis_or_flood_engine_loaded():
         or "lisflood" in name.lower() or "anuga" in name.lower() or "hecras" in name.lower()
     ]
     assert bad == []
+
+
+def test_dv_num_reads_us_thousands_groups_and_a_decimal_comma():
+    """'2,000' is two thousand, not 2.0, and '1,234.5' parses (#44)."""
+    assert ND._dv_num("2,000") == 2000.0
+    assert ND._dv_num("1,234.5") == 1234.5
+    assert ND._dv_num("12,345,678.25") == 12345678.25
+    assert ND._dv_num("-1,234", 0) == -1234.0
+    assert ND._dv_num("2,5") == 2.5                            # a decimal comma stays readable
+    assert ND._dv_num("1234,56") == 1234.56
+    assert ND._dv_num("1,2345") == 1.2345
+    assert ND._dv_num("12,34.5", 0) == 0                       # neither form: the default
+    assert ND._dv_num(" 1.5 ") == 1.5 and ND._dv_num(3) == 3.0 and ND._dv_num(2.25) == 2.25
+    assert ND._dv_num("", 7) == 7 and ND._dv_num(None) is None and ND._dv_num("abc", 0) == 0
+    assert ND.depth_of({"Max_Depth_ft": "1,250.25"}) == 1250.25
+    assert ND.velocity_of({"Max_Vel_fps": "2,000"}) == 2000.0
+    assert ND.velocity_of({"max_vel": 3.5}) == 3.5 and ND.velocity_of({}) == 0.0
+    assert ND.depth_of({"max_depth": 1.25}) == 1.25 and ND.depth_of({}) is None
