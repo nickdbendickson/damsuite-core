@@ -309,6 +309,66 @@ def test_a_failed_rewrite_keeps_the_previous_geopackage(tmp_path):
     assert [feature["dam_id"] for feature in io.read_layer(arrows).features] == ["keep"]
 
 
+def _pond_case(tmp_path, water_rows, hole=False, **record):
+    """Storage step on a 10 m dam at (0, 0): lake at 507 m behind it, a pond at 499.5 m below it."""
+    import numpy as np
+    from damsuite_core.screening.steps import io, storage
+
+    work = tmp_path / "work"
+    work.mkdir()
+    dams = str(work / "1_dams.gpkg")
+    attrs = dict({"dam_id": "DWR-5", "height_m": 10}, **record)
+    _write_vectors(dams, 5070, "point", [
+        ("dam_id", "string"), ("height_m", "real"), ("inv_norm_m3", "real"), ("inv_max_m3", "real"),
+    ], [("POINT (0 0)", attrs)])
+    water = str(tmp_path / "water.gpkg")
+    _write_vectors(water, 5070, "polygon", [("name", "string")], [(w, {"name": "w"}) for w in water_rows])
+    xs = 5.0 * (np.arange(300) + 0.5) - 750.0
+    x, y = np.meshgrid(xs, -xs)
+    dem = 500.0 + 0.01 * y + 0.05 * np.abs(x)
+    dem = np.where(np.abs(y) <= 10, np.maximum(dem, 510.0), dem)
+    dem = np.where(y > 10, np.maximum(dem, 507.0), dem)
+    dem[(np.abs(x) < 15) & (y > -50) & (y < -20)] = 499.5
+    if hole:
+        dem[(np.abs(x) < 60) & (np.abs(y) < 60)] = -9999.0
+    _write_dem(str(work / "2_terrain" / "dam_DWR-5.tif"), dem, (-750.0, 5.0, 0.0, 750.0, 0.0, -5.0))
+    result = storage.run({"dams": dams, "waterbodies": water}, str(work), 8)
+    return io.read_layer(result["out"]).features[0], result["log"]
+
+
+LAKE = "POLYGON ((-135 25, 135 25, 0 690, -135 25))"
+POND = "POLYGON ((-15 -20, 15 -20, 15 -50, -15 -50, -15 -20))"
+SLIVER = "POLYGON ((1 21, 2 21, 2 22, 1 22, 1 21))"
+
+
+@pytest.mark.parametrize("nearer", [POND, SLIVER])
+def test_storage_uses_the_lake_and_not_a_nearer_pond_or_sliver(tmp_path, nearer):
+    pytest.importorskip("scipy", reason="below-pool volume")
+    _osgeo()
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    alone, _log = _pond_case(tmp_path / "a", [LAKE])
+    both, log = _pond_case(tmp_path / "b", [nearer, LAKE])
+    assert both["est_pool_m"] == alone["est_pool_m"] == 507.0
+    assert both["cal_total_m3"] == alone["cal_total_m3"] > 500000
+    assert "passed over" in both["stor_notes"] and "passed over" in " ".join(log)
+
+
+def test_storage_falls_back_to_the_inventory_when_no_water_body_covers_a_cell(tmp_path):
+    pytest.importorskip("scipy", reason="below-pool volume")
+    _osgeo()
+    row, _log = _pond_case(tmp_path, [SLIVER], inv_max_m3=1.2e6)
+    assert row["stor_method"] == "inventory curve" and row["stor_conf"] == "low"
+    assert row["cal_total_m3"] == pytest.approx(1.2e6)
+
+
+def test_a_no_data_hole_over_the_dam_and_its_water_body_gives_no_made_up_curve(tmp_path):
+    pytest.importorskip("scipy", reason="below-pool volume")
+    _osgeo()
+    row, _log = _pond_case(tmp_path, [POND], hole=True, inv_max_m3=1.2e6)
+    assert row["stor_method"] == "none" and row["est_pool_m"] is None and "no-data" in row["stor_notes"]
+
+
 def test_a_failed_storage_rerun_does_not_leave_its_curve(tmp_path):
     pytest.importorskip("scipy", reason="below-pool volume")
     from damsuite_core.screening.steps import hydrograph, io, storage
